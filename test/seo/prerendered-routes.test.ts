@@ -22,6 +22,7 @@ import { join } from 'path';
 // exactly how the domain drifted to a stale value once already (see
 // scripts/prerender-seo.mjs's own SITE_URL import for the same fix).
 import { SITE_URL } from '../../src/config/brand.mjs';
+import { PUBLIC_ROUTES } from '../../src/content/routes.mjs';
 
 const root = join(__dirname, '..', '..');
 const distDir = join(root, 'dist');
@@ -58,11 +59,11 @@ describe('production build — prerendered marketing routes', () => {
   });
 
   const routes = [
-    { file: 'index.html', path: '/', h1: 'Make a clip worth watching twice — no upload, ever.' },
-    { file: 'pricing/index.html', path: '/pricing', h1: 'Start free. Upgrade when you ship.' },
-    { file: 'features/speed-ramp/index.html', path: '/features/speed-ramp', h1: 'Speed Ramp Videos with Precision Curves' },
-    { file: 'curves/index.html', path: '/curves', h1: 'The Curve Library' },
-    { file: 'curves/hero-moment/index.html', path: '/curves/hero-moment', h1: 'Hero Moment speed curve' },
+    { file: 'index.html', path: '/', h1: 'Speed ramp your video online. No upload, ever.' },
+    { file: 'pricing/index.html', path: '/pricing', h1: 'Free to start, $12 a month for Pro' },
+    { file: 'features/speed-ramp/index.html', path: '/features/speed-ramp', h1: 'Speed ramp a video by drawing its curve' },
+    { file: 'curves/index.html', path: '/curves', h1: 'Speed ramp presets' },
+    { file: 'curves/hero-moment/index.html', path: '/curves/hero-moment', h1: 'Hero Moment speed ramp' },
   ];
 
   it('each prioritized route has its own real static HTML file in dist/', () => {
@@ -113,7 +114,7 @@ describe('production build — prerendered marketing routes', () => {
   it('pricing and speed-ramp pages do NOT show the homepage\'s generic h1 (regression guard for the original H1/H2 bug)', () => {
     for (const r of routes.slice(1)) {
       const html = readDist(r.file);
-      expect(html).not.toContain('>Make a clip worth watching twice — no upload, ever.<');
+      expect(html).not.toContain('>Speed ramp your video online. No upload, ever.<');
     }
   });
 
@@ -132,7 +133,7 @@ describe('production build — prerendered marketing routes', () => {
         .flatMap((m) => [...m[1].matchAll(/href="([^"]+)"/g)].map((h) => h[1]));
       expect(hrefs.length).toBeGreaterThan(0);
       // Every link must be a real route this app actually serves, not invented.
-      const knownRoutes = ['/', '/pricing', '/features/speed-ramp', '/curves', '/docs'];
+      const knownRoutes = ['/', '/features', '/curves', '/pricing', '/docs', '/editor'];
       for (const href of hrefs) {
         expect(knownRoutes).toContain(href);
       }
@@ -175,7 +176,7 @@ describe('/features/speed-ramp — static HTML (direct navigation, before hydrat
     expect(html).toContain('<title>Speed Ramp Video Editor');
     const h1Matches = [...html.matchAll(/<h1[^>]*>(.*?)<\/h1>/g)];
     expect(h1Matches.length).toBe(1);
-    expect(h1Matches[0][1]).toBe('Speed Ramp Videos with Precision Curves');
+    expect(h1Matches[0][1]).toBe('Speed ramp a video by drawing its curve');
   });
 
   it('carries real, crawlable internal links to Home, Pricing, and Docs — not just the editor', () => {
@@ -205,44 +206,89 @@ describe('production build — sitemap keeps private/account routes out', () => 
   });
 });
 
-// All 13 public/sitemap.xml routes (extended from the original 3 by this
-// task's technical-SEO audit, via the third-party claude-seo plugin's
-// seo-technical subagent against the live deployment — see
-// docs/validation/STATUS.md's "Domain migration + third-party SEO plugin
-// audit" entry) — every title/description/h1 is copied verbatim from that
-// page's own <Seo>/<FeaturePageLayout> props, not newly authored.
-const ALL_SITEMAP_ROUTES = [
-  { file: 'index.html', path: '/' },
-  { file: 'pricing/index.html', path: '/pricing' },
-  { file: 'features/speed-ramp/index.html', path: '/features/speed-ramp' },
-  { file: 'features/beat-sync/index.html', path: '/features/beat-sync' },
-  { file: 'features/ai-slow-motion/index.html', path: '/features/ai-slow-motion' },
-  { file: 'features/4k-export/index.html', path: '/features/4k-export' },
-  { file: 'features/privacy/index.html', path: '/features/privacy' },
-  { file: 'docs/index.html', path: '/docs' },
-  { file: 'changelog/index.html', path: '/changelog' },
-  { file: 'roadmap/index.html', path: '/roadmap' },
-  { file: 'about/index.html', path: '/about' },
-  { file: 'contact/index.html', path: '/contact' },
-  { file: 'privacy/index.html', path: '/privacy' },
-  { file: 'terms/index.html', path: '/terms' },
-];
+// Every public page, from the same list the prerender script and sitemap use.
+describe('every public page in the build', () => {
+  const file = (path: string) => (path === '/' ? 'index.html' : `${path.slice(1)}/index.html`);
+  const unescape = (s: string) => s.replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  const pages = () => PUBLIC_ROUTES.map(({ path }) => ({ path, html: readDist(file(path)) }));
+  const visibleText = (html: string) => unescape(html.slice(html.indexOf('<body')).replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ');
 
-describe('all 13 sitemap.xml routes are prerendered with correct, unique metadata', () => {
-  it('every sitemap route has its own real static file with a self-matching canonical', () => {
-    for (const r of ALL_SITEMAP_ROUTES) {
-      expect(existsSync(join(distDir, r.file))).toBe(true);
-      const html = readDist(r.file);
-      expect(html).toContain(`<link rel="canonical" href="${SITE_URL}${r.path}" />`);
+  it('is in the sitemap, and nothing else is', () => {
+    const locs = [...readDist('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
+    expect(locs.sort()).toEqual(PUBLIC_ROUTES.map(({ path }) => SITE_URL + path).sort());
+  });
+
+  it('has one of each head tag, one h1 and its own canonical', () => {
+    for (const { path, html } of pages()) {
+      for (const tag of [/<title>/g, /<meta name="description"/g, /<link rel="canonical"/g, /<meta name="robots"/g, /<meta property="og:title"/g, /<h1[ >]/g]) {
+        expect(html.match(tag)?.length, `${path} ${tag}`).toBe(1);
+      }
+      expect(html, path).toContain(`<link rel="canonical" href="${SITE_URL}${path}" />`);
     }
   });
 
-  it('no two sitemap routes share the same <title>', () => {
+  it('has a unique title and description that fit a search result', () => {
     const titles = new Set<string>();
-    for (const r of ALL_SITEMAP_ROUTES) {
-      const title = extractTag(readDist(r.file), /<title>(.*?)<\/title>/, 'title');
-      expect(titles.has(title)).toBe(false);
+    const descriptions = new Set<string>();
+    for (const { path, html } of pages()) {
+      const title = unescape(extractTag(html, /<title>(.*?)<\/title>/, 'title'));
+      const description = unescape(extractTag(html, /<meta name="description" content="([^"]*)"/, 'description'));
+      expect(title.length, `${path} title: ${title}`).toBeLessThanOrEqual(60);
+      expect(description.length, `${path} description`).toBeGreaterThanOrEqual(80);
+      expect(description.length, `${path} description`).toBeLessThanOrEqual(160);
       titles.add(title);
+      descriptions.add(description);
+    }
+    expect(titles.size).toBe(PUBLIC_ROUTES.length);
+    expect(descriptions.size).toBe(PUBLIC_ROUTES.length);
+  });
+
+  it('never skips a heading level', () => {
+    for (const { path, html } of pages()) {
+      const levels = [...html.matchAll(/<h([1-6])[ >]/g)].map((m) => Number(m[1]));
+      levels.forEach((level, i) => expect(level - (levels[i - 1] ?? 0), `${path} heading ${i + 1} (h${level})`).toBeLessThanOrEqual(1));
+    }
+  });
+
+  it('has valid JSON-LD without ratings, reviews or HowTo, and only FAQs people can read', () => {
+    for (const { path, html } of pages()) {
+      const blocks = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+      const types = blocks.map((b) => b['@type']);
+      expect(new Set(types).size, `${path} ${types}`).toBe(types.length);
+      expect(JSON.stringify(blocks), path).not.toMatch(/aggregateRating|"Review"|"HowTo"/);
+      if (path !== '/') expect(types, path).toContain('BreadcrumbList');
+      const text = visibleText(html);
+      for (const item of blocks.find((b) => b['@type'] === 'FAQPage')?.mainEntity ?? []) {
+        expect(text, path).toContain(item.name);
+        expect(text, path).toContain(item.acceptedAnswer.text);
+      }
+    }
+  });
+
+  it('links only to pages, sections and files that exist', () => {
+    const built = new Map(pages().map(({ path, html }) => [path, html]));
+    for (const { path, html } of pages()) {
+      for (const [, href] of html.matchAll(/<a [^>]*href="([^"]+)"/g)) {
+        if (/^(mailto:|https?:)/.test(href)) continue;
+        const { pathname, hash } = new URL(unescape(href), SITE_URL + path);
+        if (pathname === '/editor') continue;
+        expect(built.has(pathname), `${path} links to ${href}`).toBe(true);
+        if (hash) expect(built.get(pathname), `${path} links to ${href}`).toContain(`id="${hash.slice(1)}"`);
+      }
+      for (const [, img] of html.matchAll(/<img [^>]*src="(\/[^"]+)"/g)) expect(existsSync(join(distDir, img)), `${path} shows ${img}`).toBe(true);
+    }
+  });
+
+  it('is linked from at least one other page', () => {
+    const linked = new Set(pages().flatMap(({ path, html }) => [...html.matchAll(/<a [^>]*href="(\/[^"#?]*)/g)].map((m) => m[1]).filter((to) => to !== path)));
+    for (const { path } of PUBLIC_ROUTES) expect(linked.has(path), path).toBe(true);
+  });
+
+  it('avoids claims we cannot back up and stock marketing words', () => {
+    const banned = /\b(elevate|seamless(ly)?|unlock(s|ed)?|game.changer|supercharge|revolutioni[sz]e|delve|trusted by|lightning.fast|one.click)\b|in today's/i;
+    for (const { path, html } of pages()) {
+      if (path === '/changelog') continue; // history stays as written
+      expect(visibleText(html).match(banned)?.[0], path).toBeUndefined();
     }
   });
 });

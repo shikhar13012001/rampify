@@ -1,376 +1,167 @@
 import { Link } from 'react-router-dom';
-import { ClayNav } from '@/components/marketing/ClayNav';
-import { Footer } from '@/components/marketing/Footer';
-import { Seo } from '@/components/Seo';
+import { SitePage } from '@/components/marketing/SitePage';
+import { ButtonLink } from '@/components/marketing/SiteLink';
+import { FOUNDER_PRICE_USD, FOUNDER_SEATS, GUEST_EXPERIMENT, PRO_ANNUAL_USD, PRO_MONTHLY_USD, SIGNED_IN_FREE_LIMIT } from '@/lib/planConfig';
 
-interface DocSection {
-  slug: string;
-  title: string;
-  description: string;
-  color: string;
-}
+const SECTIONS = [
+  { id: 'getting-started', title: 'Make your first ramp' },
+  { id: 'curve-types', title: 'Linear or Bezier' },
+  { id: 'limits', title: 'File limits and browsers' },
+  { id: 'motion-blur', title: 'Motion blur' },
+  { id: 'ai-slow-motion', title: 'AI slow motion' },
+  { id: 'beat-sync', title: 'Beat sync' },
+  { id: 'captions', title: 'Captions' },
+  { id: 'keyboard-shortcuts', title: 'Keyboard shortcuts' },
+  { id: 'billing', title: 'Plans and billing' },
+  { id: 'offline', title: 'Install it as an app' },
+] as const;
 
-// Real content for every section — verified against the actual code cited
-// in each section's own comments below, not invented. Kept as one page
-// (anchored sections) rather than split into /docs/<slug> routes for now;
-// see docs/validation/STATUS.md for why that split is deferred, not
-// abandoned.
-const SECTIONS: DocSection[] = [
-  {
-    slug: 'getting-started',
-    title: 'Getting started',
-    description: 'From zero to your first speed-ramped export in five minutes.',
-    color: 'var(--color-clay-pink)',
-  },
-  {
-    slug: 'motion-blur',
-    title: 'Motion blur & interpolation',
-    description: 'Make slow motion smooth and transitions buttery.',
-    color: 'var(--color-clay-teal-bright)',
-  },
-  {
-    slug: 'beat-sync',
-    title: 'Beat sync',
-    description: 'Lock your speed ramps to music automatically.',
-    color: 'var(--color-clay-lavender)',
-  },
-  {
-    slug: 'billing',
-    title: 'Billing & accounts',
-    description: 'Plans, upgrades, cancellations, and refunds.',
-    color: 'var(--color-clay-ochre)',
-  },
-  {
-    slug: 'keyboard-shortcuts',
-    title: 'Keyboard shortcuts',
-    description: 'Every key binding in the editor.',
-    color: 'var(--color-clay-peach)',
-  },
-  {
-    slug: 'technical-reference',
-    title: 'Technical reference',
-    description: 'How Rampcut works under the hood.',
-    color: 'var(--color-clay-ink)',
-  },
+const SHORTCUTS = [
+  { keys: 'Space', does: 'Play or pause' },
+  { keys: '← →', does: 'Move 1 second' },
+  { keys: 'Shift + ← →', does: 'Move 5 seconds' },
+  { keys: 'S', does: 'Split the clip at the playhead' },
+  { keys: 'Delete', does: 'Delete the selected part, when there is more than one' },
+  { keys: 'Ctrl/Cmd + Z', does: 'Undo' },
+  { keys: 'Ctrl/Cmd + E', does: 'Export' },
 ];
 
-function SectionCard({ section }: { section: DocSection }) {
-  return (
-    <a
-      href={`#${section.slug}`}
-      className="clay-lift"
-      style={{
-        display: 'block',
-        borderRadius: 18,
-        border: '1px solid var(--color-clay-line)',
-        backgroundColor: 'var(--color-clay-canvas)',
-        padding: '24px 22px',
-        textDecoration: 'none',
-        color: 'inherit',
-      }}
-    >
-      <div
-        style={{
-          width: 36,
-          height: 36,
-          borderRadius: 10,
-          backgroundColor: section.color === 'var(--color-clay-ink)' ? section.color : `${section.color}1f`,
-          marginBottom: 16,
-        }}
-      />
-      <h3
-        style={{
-          margin: '0 0 6px',
-          fontSize: 16,
-          fontWeight: 600,
-          letterSpacing: '-0.02em',
-          color: 'var(--color-clay-ink)',
-        }}
-      >
-        {section.title}
-      </h3>
-      <p className="clay-body" style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>
-        {section.description}
-      </p>
-      <p
-        style={{
-          margin: '12px 0 0',
-          fontSize: 12,
-          fontWeight: 600,
-          color: 'var(--color-clay-teal-bright)',
-        }}
-      >
-        Read this guide ↓
-      </p>
-    </a>
-  );
+/** One h2 per entry in SECTIONS, so the contents list and the page can't disagree. */
+function Heading({ id }: { id: (typeof SECTIONS)[number]['id'] }) {
+  return <h2 id={id} className="clay-display">{SECTIONS.find((s) => s.id === id)!.title}</h2>;
 }
-
-function GuideSection({
-  id,
-  title,
-  color,
-  children,
-}: {
-  id: string;
-  title: string;
-  color: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section id={id} style={{ padding: '48px 24px', scrollMarginTop: 24 }}>
-      <div style={{ maxWidth: 720, margin: '0 auto' }}>
-        <div
-          style={{
-            width: 40,
-            height: 40,
-            borderRadius: 10,
-            backgroundColor: color === 'var(--color-clay-ink)' ? color : `${color}1f`,
-            marginBottom: 20,
-          }}
-        />
-        <h2 className="clay-display" style={{ margin: '0 0 20px', fontSize: 'clamp(28px, 3.5vw, 36px)' }}>
-          {title}
-        </h2>
-        <div className="clay-body" style={{ fontSize: 15, lineHeight: 1.7 }}>
-          {children}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-const h3Style: React.CSSProperties = {
-  margin: '28px 0 10px',
-  fontSize: 16,
-  fontWeight: 600,
-  color: 'var(--color-clay-ink)',
-};
-const pStyle: React.CSSProperties = { margin: '0 0 14px' };
-const ulStyle: React.CSSProperties = { margin: '0 0 14px', paddingLeft: 20 };
-const codeStyle: React.CSSProperties = {
-  fontFamily: 'var(--font-mono)',
-  fontSize: 13,
-  backgroundColor: 'var(--color-clay-line)',
-  padding: '1px 6px',
-  borderRadius: 4,
-};
 
 export function Docs() {
   return (
-    <div className="clay-page">
-      <Seo
-        title="Docs — Rampcut Video Speed Editor Help & Tutorials"
-        description="Rampcut documentation: speed curve editor, AI slow motion, beat sync, motion blur, 4K export, and privacy. Learn how to ramp video speed in the browser."
-        path="/docs"
-      />
-      <ClayNav ctaLabel="Open editor" />
+    <SitePage
+      path="/docs"
+      name="Docs"
+      title="How to Use Rampcut: Speed Ramp Editor Docs"
+      description="How to make a speed ramp in Rampcut, step by step, plus file limits, motion blur, AI slow motion, beat sync, captions, keyboard shortcuts and billing."
+      h1="How to use Rampcut"
+      intro="Make a first ramp in three steps, or jump to the part you are stuck on."
+    >
+      <section style={{ padding: '0 24px 80px' }}>
+        <div className="site-text clay-body site-prose">
+          <nav aria-label="On this page">
+            <ul className="docs-contents">
+              {SECTIONS.map((s) => <li key={s.id}><a href={`#${s.id}`}>{s.title}</a></li>)}
+            </ul>
+          </nav>
 
-      <section style={{ padding: '80px 24px 64px' }}>
-        <div style={{ maxWidth: 800, margin: '0 auto' }}>
-          <p
-            style={{
-              margin: '0 0 12px',
-              fontSize: 12,
-              fontWeight: 600,
-              textTransform: 'uppercase',
-              letterSpacing: '0.1em',
-              color: 'var(--color-clay-teal-bright)',
-            }}
-          >
-            Documentation
+          <Heading id="getting-started" />
+          <p>You don't need an account. If you have no footage ready, the demo clip works the same way.</p>
+          <h3>1. Open a clip</h3>
+          <p>In the <Link to="/editor">editor</Link>, drag in an MP4, MOV or WebM, or click to browse. The file stays on your computer.</p>
+          <h3>2. Shape the speed</h3>
+          <p>
+            Pick one of the <Link to="/curves">speed curve presets</Link>, or click the line to add your own points. Drag a point
+            down to slow the clip and up to speed it up. Double-click a point to remove it.
           </p>
-          <h1 className="clay-display" style={{ margin: 0, fontSize: 'clamp(40px, 5vw, 56px)' }}>
-            Learn Rampcut
-          </h1>
-          <p className="clay-body" style={{ margin: '16px 0 0', fontSize: 16, maxWidth: 560 }}>
-            Six real guides below, plus a full worked example with real numbers if you want to see
-            speed ramping end to end first.
+          <h3>3. Export</h3>
+          <p>
+            Click Export. Your first {GUEST_EXPERIMENT.resolution} export needs no account; after that, sign in for {SIGNED_IN_FREE_LIMIT} free exports a month.
           </p>
-          <Link
-            to="/features/speed-ramp"
-            className="clay-lift"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              marginTop: 20,
-              padding: '12px 20px',
-              borderRadius: 999,
-              backgroundColor: 'var(--color-clay-ink)',
-              color: 'var(--color-clay-canvas)',
-              fontSize: 14,
-              fontWeight: 600,
-              textDecoration: 'none',
-            }}
-          >
-            Read the speed ramp guide →
-          </Link>
-        </div>
-      </section>
-
-      <section style={{ padding: '0 24px 32px' }}>
-        <div style={{ maxWidth: 1000, margin: '0 auto' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16 }}>
-            {SECTIONS.map((section) => (
-              <SectionCard key={section.slug} section={section} />
-            ))}
+          <div className="site-actions" style={{ marginBottom: 14 }}>
+            <ButtonLink to="/editor?demo=1">Try the demo clip</ButtonLink>
+            <ButtonLink to="/features/speed-ramp" secondary>See a worked example</ButtonLink>
           </div>
+
+          <Heading id="curve-types" />
+          <ul>
+            <li>Bezier draws one smooth line through your points, so speed eases in and out.</li>
+            <li>Linear joins the points with straight lines, for hard changes like a whip pan.</li>
+          </ul>
+          <p>
+            For a clean hit, put the lowest point on the moment of impact and a slightly faster point on each side. Two equal slow
+            points in a row make a Bezier line dip below them. <Link to="/features/speed-ramp">See both drawn from the same points</Link>.
+          </p>
+
+          <Heading id="limits" />
+          <ul>
+            <li>Each clip: up to 30 seconds and 100 MB. MP4, MOV or WebM.</li>
+            <li>Each export: up to ten clips, 500 MB of source files, and 120 seconds of output per clip.</li>
+            <li>Exports are MP4 files with H.264 video.</li>
+            <li>Browsers: current Chrome, Edge and Firefox on a computer. Safari, iPhone and iPad cannot run the export engine yet.</li>
+          </ul>
+          <p>
+            Export depends on a browser feature called cross-origin isolation. If your browser or network blocks it, the editor tells
+            you before you load a clip.
+          </p>
+
+          <Heading id="motion-blur" />
+          <p>Motion blur softens fast sections, where the export skips frames. It comes in three strengths:</p>
+          <ul>
+            <li>Balanced: free with an account.</li>
+            <li>Subtle and Cinematic: Pro.</li>
+          </ul>
+          <p>You can't use motion blur and AI slow motion in the same export yet.</p>
+
+          <Heading id="ai-slow-motion" />
+          <p>
+            Slowed footage stutters when it runs out of frames. RIFE, an AI model, generates new frames between the ones you filmed.
+            It needs Pro, a clip of 720p or smaller, and 10 seconds or less.
+          </p>
+          <ul>
+            <li>Draft: 1 new frame between each pair, for 2× as many.</li>
+            <li>Quality: 3 new frames, for 4× as many.</li>
+            <li>Ultra: 7 new frames, for 8× as many.</li>
+          </ul>
+          <p>
+            RIFE runs on your computer's processor, so it is much slower than a normal export. The export window estimates the time
+            before you start. <Link to="/features/ai-slow-motion">See what RIFE can and can't fix</Link>.
+          </p>
+
+          <Heading id="beat-sync" />
+          <p>
+            Add a track of up to 120 seconds and Rampcut marks its beats on the timeline for free. With Pro, you can build a speed
+            curve from them:
+          </p>
+          <ul>
+            <li>Peak on beat: speed jumps on each beat.</li>
+            <li>Slow on beat: speed drops on each beat.</li>
+            <li>Custom: you set four speeds, and they repeat.</li>
+          </ul>
+          <p>
+            Detection listens for sudden changes in the sound. It is least reliable on soft tracks and on music that isn't in 4/4, so
+            check the markers before you export. <Link to="/features/beat-sync">See the curves beat sync makes</Link>.
+          </p>
+
+          <Heading id="captions" />
+          <p>
+            Pro can turn English speech into captions and burn them into the export. The first time, your browser downloads a speech
+            model of about 39 MB. The audio itself is processed on your computer.
+          </p>
+          <p>Read the text before you export. Names and noisy recordings often need a correction.</p>
+
+          <Heading id="keyboard-shortcuts" />
+          <div className="site-scroll">
+            <table className="site-table">
+              <thead><tr><th scope="col">Press</th><th scope="col">To</th></tr></thead>
+              <tbody>{SHORTCUTS.map((s) => <tr key={s.keys}><td><kbd>{s.keys}</kbd></td><td>{s.does}</td></tr>)}</tbody>
+            </table>
+          </div>
+          <p>Shortcuts pause while you type in a field or have a dialog open.</p>
+
+          <Heading id="billing" />
+          <ul>
+            <li>No account: {GUEST_EXPERIMENT.allowance} export at {GUEST_EXPERIMENT.resolution}, without motion blur.</li>
+            <li>Free: {SIGNED_IN_FREE_LIMIT} exports a month at 1080p, with Balanced motion blur.</li>
+            <li>Pro: ${PRO_MONTHLY_USD} a month or ${PRO_ANNUAL_USD} a year for unlimited exports and every feature.</li>
+            <li>Founder: ${FOUNDER_PRICE_USD} once for Pro with no renewal, while any of the {FOUNDER_SEATS} seats are left.</li>
+          </ul>
+          <p>
+            To cancel, open the account menu and choose "Manage subscription". That opens the customer portal run by Dodo Payments,
+            where you confirm. The <Link to="/terms">terms</Link> explain refunds, and <Link to="/pricing">pricing</Link> compares the plans.
+          </p>
+
+          <Heading id="offline" />
+          <p>
+            Chrome and Edge can install Rampcut as an app from the address bar. After your first online visit, the editor opens
+            without a connection. Signing in, checking your plan and downloading AI models still need one.
+          </p>
         </div>
       </section>
-
-      <div style={{ borderTop: '1px solid var(--color-clay-line)' }}>
-        <GuideSection id="getting-started" title="Getting started" color="var(--color-clay-pink)">
-          <p style={pStyle}>
-            You don't need an account to try Rampcut. Drop a clip on the homepage or click
-            &quot;Try a demo clip&quot; to load a sample without your own footage — everything below
-            happens the same way either way.
-          </p>
-          <h3 style={h3Style}>1. Load a clip</h3>
-          <p style={pStyle}>
-            Drag a file onto the drop zone, or click it to browse. Accepted formats: MP4, MOV, WebM.
-            Nothing is uploaded — the file stays on your machine and is read directly by your
-            browser (see Technical reference below for why).
-          </p>
-          <h3 style={h3Style}>2. Shape the speed</h3>
-          <p style={pStyle}>
-            Pick a preset from the sidebar (each one is a real, named curve — see{' '}
-            <Link to="/curves" style={{ color: 'var(--color-clay-teal-bright)' }}>
-              the Curve Library
-            </Link>
-            ) or draw your own points directly on the curve panel. The preview updates as you drag.
-          </p>
-          <h3 style={h3Style}>3. Export</h3>
-          <p style={pStyle}>
-            Click Export (or press <span style={codeStyle}>Ctrl/Cmd + E</span>). As a guest, you get
-            one free export at 1080p with no sign-in — the wall only appears after that, not before.
-            Free accounts get 3 exports/month; see Billing &amp; accounts below for the full plan
-            breakdown.
-          </p>
-        </GuideSection>
-
-        <GuideSection id="motion-blur" title="Motion blur & interpolation" color="var(--color-clay-teal-bright)">
-          <p style={pStyle}>
-            Slowing footage down exposes two separate problems, and Rampcut has a separate tool for
-            each: motion blur softens fast motion during a speed transition, while AI frame
-            interpolation adds real in-between frames so a heavily slowed clip doesn't judder.
-          </p>
-          <h3 style={h3Style}>Motion blur</h3>
-          <p style={pStyle}>Three intensities, applied to speed transitions:</p>
-          <ul style={ulStyle}>
-            <li><strong>Subtle</strong> — a light blur, Pro only.</li>
-            <li><strong>Balanced</strong> — the default, available on every plan including Free.</li>
-            <li><strong>Cinematic</strong> — the strongest blur, Pro only.</li>
-          </ul>
-          <h3 style={h3Style}>AI frame interpolation (RIFE)</h3>
-          <p style={pStyle}>
-            A neural network (RIFE) generates real synthetic frames between your source frames,
-            instead of just holding existing frames longer — this is what actually fixes stutter at
-            low speeds, rather than just smoothing it over. Pro only, three quality levels:
-          </p>
-          <ul style={ulStyle}>
-            <li><strong>Draft</strong> — 1 synthetic frame per pair (~2× as many frames).</li>
-            <li><strong>Quality</strong> — 3 synthetic frames per pair (~4× as many frames).</li>
-            <li><strong>Ultra</strong> — 7 synthetic frames per pair (~8× as many frames).</li>
-          </ul>
-          <p style={pStyle}>
-            This runs via WebGL when your GPU supports it, and falls back to a much slower CPU path
-            on integrated GPUs — Ultra quality on a 5-second slow segment can take several minutes on
-            CPU-only hardware. The export screen shows a time estimate before you commit, so you'll
-            see this coming rather than being surprised by it.
-          </p>
-        </GuideSection>
-
-        <GuideSection id="beat-sync" title="Beat sync" color="var(--color-clay-lavender)">
-          <p style={pStyle}>
-            Beat sync detects the beat in an audio track and lets you apply a speed pattern that
-            lands on those beats automatically, instead of hand-placing keyframes. Pro only.
-          </p>
-          <h3 style={h3Style}>How detection works</h3>
-          <p style={pStyle}>
-            Beat detection runs entirely in a Web Worker using spectral-flux analysis on the raw
-            audio — it finds onsets (sudden changes in the audio spectrum), not musical beats in an
-            abstract sense, so it works on the actual sound in your track rather than assuming a
-            fixed tempo. A confidence score flags when detection is less reliable, which is most
-            often on non-4/4 time signatures — worth a manual check in those cases rather than
-            trusting the automatic result blindly.
-          </p>
-          <h3 style={h3Style}>Patterns</h3>
-          <ul style={ulStyle}>
-            <li><strong>Peak on beat</strong> — speed ramps up to a peak right on each detected beat.</li>
-            <li><strong>Slow on beat</strong> — the inverse: speed dips down on each beat.</li>
-            <li><strong>Custom</strong> — define your own 4-beat speed pattern and it repeats across every detected beat.</li>
-          </ul>
-        </GuideSection>
-
-        <GuideSection id="billing" title="Billing & accounts" color="var(--color-clay-ochre)">
-          <h3 style={{ ...h3Style, marginTop: 0 }}>Plans</h3>
-          <ul style={ulStyle}>
-            <li><strong>Guest</strong> — one free export, 1080p, no account needed.</li>
-            <li><strong>Free</strong> — sign in for 3 exports/month, 1080p, Balanced motion blur only.</li>
-            <li><strong>Pro</strong> — $12/month or $96/year: unlimited exports, 4K, all motion blur intensities, AI frame interpolation, beat sync.</li>
-            <li><strong>Founder</strong> — $59 one-time, first 25 seats only: lifetime Pro, no recurring billing.</li>
-          </ul>
-          <h3 style={h3Style}>Managing your subscription</h3>
-          <p style={pStyle}>
-            Open the account menu (top right, once signed in) and choose &quot;Manage subscription&quot;
-            — this opens Dodo's customer portal (Rampcut's payment processor), where you confirm any
-            change or cancellation directly. It's a real two-step flow, not an instant one-click
-            cancel from inside Rampcut itself.
-          </p>
-          <h3 style={h3Style}>Refunds</h3>
-          <p style={pStyle}>
-            See the <Link to="/terms" style={{ color: 'var(--color-clay-teal-bright)' }}>Terms</Link> page
-            for the current refund window and how to request one.
-          </p>
-        </GuideSection>
-
-        <GuideSection id="keyboard-shortcuts" title="Keyboard shortcuts" color="var(--color-clay-peach)">
-          <p style={pStyle}>Every key binding that works inside the editor:</p>
-          <ul style={ulStyle}>
-            <li><span style={codeStyle}>Space</span> — play / pause</li>
-            <li><span style={codeStyle}>←</span> / <span style={codeStyle}>→</span> — seek 1 second (hold Shift for 5 seconds)</li>
-            <li><span style={codeStyle}>S</span> — split the segment at the playhead</li>
-            <li><span style={codeStyle}>Delete</span> / <span style={codeStyle}>Backspace</span> — delete the selected segment (only when more than one segment exists)</li>
-            <li><span style={codeStyle}>Ctrl/Cmd + Z</span> — undo</li>
-            <li><span style={codeStyle}>Ctrl/Cmd + E</span> — export</li>
-          </ul>
-          <p style={pStyle}>
-            Shortcuts are disabled while typing in a text field, so they won't interfere with naming
-            anything.
-          </p>
-        </GuideSection>
-
-        <GuideSection id="technical-reference" title="Technical reference" color="var(--color-clay-ink)">
-          <h3 style={{ ...h3Style, marginTop: 0 }}>Local-first architecture</h3>
-          <p style={pStyle}>
-            Every processing step — speed ramping, motion blur, AI frame interpolation, beat
-            detection — runs inside your browser via WebAssembly, in dedicated Web Workers. Your
-            video file is read directly from disk by the browser and is never sent to a server; the
-            only network calls this app makes are for sign-in, billing, and anonymous usage
-            analytics, none of which include your footage.
-          </p>
-          <h3 style={h3Style}>Browser requirements</h3>
-          <p style={pStyle}>
-            Export needs three things from your browser: WebAssembly, <span style={codeStyle}>SharedArrayBuffer</span>,
-            and cross-origin isolation (the COOP/COEP security headers this site sends). All three
-            are supported in current versions of Chrome, Firefox, and Edge. If any is missing —
-            usually an outdated browser, or a network in between stripping the headers — the export
-            screen tells you exactly which one, rather than failing partway through with a generic
-            error.
-          </p>
-          <h3 style={h3Style}>Installable, works offline</h3>
-          <p style={pStyle}>
-            Rampcut can be installed as an app from your browser (look for an install icon in the
-            address bar). Once installed, previously-loaded assets are served from a local cache, so
-            the app opens and the editor UI works even without a connection — exporting still needs
-            the page's own code to be cached first, which happens automatically the first time you
-            visit.
-          </p>
-        </GuideSection>
-      </div>
-
-      <Footer />
-    </div>
+    </SitePage>
   );
 }

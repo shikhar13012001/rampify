@@ -3,6 +3,8 @@ import { useEditorStore } from '@/store/editorStore';
 import { UserButton, SignInButton } from '@/lib/auth';
 import { Logo } from '@/components/Logo';
 import { usePwaInstall } from '@/lib/pwa';
+import { KeyboardHints } from '@/components/KeyboardHints';
+import { exportButtonLabel, getRemainingExports, planTierFor } from '@/lib/exportLimits';
 
 interface TopBarProps {
   onExportClick?: () => void;
@@ -16,20 +18,13 @@ export function TopBar({ onExportClick, onToggleSidebar, onBatchClick }: TopBarP
   const isPro        = useEditorStore(s => s.isPro);
   const user         = useEditorStore(s => s.user);
   const isAuthLoading = useEditorStore(s => s.isAuthLoading);
-  // Subscribe to the raw counts so the TopBar re-renders whenever
-  // recordExport / setExportCounts updates the store. Reading via
-  // getState() would not subscribe and would show stale quota.
-  const exportsRemaining = useEditorStore(s => s.exportsRemaining);
+  // Subscribed so the label updates when recordExport changes the count.
+  useEditorStore(s => s.exportsRemaining);
   const exportDisabled = !project || isExporting;
 
-  // While auth is loading (e.g. /check-subscription in flight), don't show
-  // quota text or a Pro badge — we don't know the tier yet.
-  const remaining = isPro ? 999 : exportsRemaining;
-  const exportLabel = isPro
-    ? isExporting ? 'Exporting…' : 'Export'
-    : isAuthLoading
-      ? (isExporting ? 'Exporting…' : 'Export')
-      : isExporting ? 'Exporting…' : `Export (${remaining} left)`;
+  const exportLabel = isExporting
+    ? 'Exporting…'
+    : exportButtonLabel(planTierFor(!!user, isPro), getRemainingExports(), isAuthLoading);
 
   const { canInstall, install, standalone } = usePwaInstall();
 
@@ -82,7 +77,8 @@ export function TopBar({ onExportClick, onToggleSidebar, onBatchClick }: TopBarP
         <Link
           className="editor-logo"
           to="/"
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: 'inherit', textDecoration: 'none' }}
+          aria-label="Rampcut home"
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 36, minWidth: 28, color: 'inherit', textDecoration: 'none' }}
         >
           <Logo size={22} />
           <span className="editor-wordmark" style={{ fontWeight: 600, fontSize: 15, letterSpacing: '-0.035em', color: '#0a0a0a' }}>
@@ -171,6 +167,8 @@ export function TopBar({ onExportClick, onToggleSidebar, onBatchClick }: TopBarP
           ? <UserButton user={user} />
           : <SignInButton />
         }
+
+        {project && <KeyboardHints />}
 
         {/* Batch export — queue clips and apply the current curve to all of them */}
         {onBatchClick && (

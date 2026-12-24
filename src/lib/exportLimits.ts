@@ -54,6 +54,14 @@ export function getRemainingExports(): number {
   return 0;
 }
 
+/** Toolbar label. Guests have their own allowance: the store's count only
+ *  describes signed-in accounts and reads 0 for everyone else. */
+export function exportButtonLabel(tier: PlanTier, remaining: number, isPlanLoading: boolean): string {
+  if (tier === 'pro' || isPlanLoading) return 'Export';
+  if (tier === 'guest') return remaining > 0 ? `Export (${remaining} free)` : 'Export';
+  return `Export (${remaining} left)`;
+}
+
 /**
  * Async check used before starting an export.
  * For signed-in users, re-queries /api/check-subscription to get a fresh count.

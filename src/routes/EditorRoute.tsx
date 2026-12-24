@@ -6,11 +6,11 @@ import { DropZone } from '@/components/DropZone';
 import { Sidebar } from '@/components/Sidebar';
 import { SidebarDrawer } from '@/components/SidebarDrawer';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { KeyboardHints } from '@/components/KeyboardHints';
 import { BeatSyncPanel } from '@/features/beatSync/BeatSyncPanel';
 import { CaptionsPanel } from '@/features/captions/CaptionsPanel';
 import { BatchPanel } from '@/features/batch/BatchPanel';
 import { CurveEditor } from '@/features/curve/CurveEditor';
+import { PresetStrip } from '@/features/curve/PresetPanel';
 import { ExportModal } from '@/features/export/ExportModal';
 import { VideoPlayer } from '@/features/preview/VideoPlayer';
 import { Timeline } from '@/features/timeline/Timeline';
@@ -48,7 +48,7 @@ export default function EditorRoute() {
   const resizingRef = useRef(false);
   const [playerHeight, setPlayerHeight] = useState(DEFAULT_PLAYER_H);
 
-  const onResizerMouseDown = useCallback((e: React.MouseEvent) => {
+  const onResizerPointerDown = useCallback((e: React.PointerEvent) => {
     e.preventDefault();
     resizingRef.current = true;
     document.body.style.cursor = 'row-resize';
@@ -56,7 +56,7 @@ export default function EditorRoute() {
   }, []);
 
   useEffect(() => {
-    const onMove = (e: MouseEvent) => {
+    const onMove = (e: PointerEvent) => {
       if (!resizingRef.current || !mainRef.current) return;
       const top = mainRef.current.getBoundingClientRect().top;
       const next = e.clientY - top;
@@ -68,50 +68,15 @@ export default function EditorRoute() {
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
     };
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
     return () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
     };
   }, []);
-
-  // ── Unified scrubber connector — a line from the video preview down to the
-  // playhead's position inside the curve editor, reported by CurveEditor as a
-  // viewport x-coordinate so it can be translated into `main`-relative space. ──
-  const [scrubberViewportX, setScrubberViewportX] = useState<number | null>(null);
-  const [scrubberLeft, setScrubberLeft] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (scrubberViewportX === null || !mainRef.current) {
-      setScrubberLeft(null);
-      return;
-    }
-    setScrubberLeft(scrubberViewportX - mainRef.current.getBoundingClientRect().left);
-  }, [scrubberViewportX]);
-
-  // The connector's height must track the curve editor section's actual top —
-  // which shifts whenever the (collapsible) beat-sync panel above it resizes.
-  const beatSyncSectionRef = useRef<HTMLElement>(null);
-  const curveSectionRef = useRef<HTMLElement>(null);
-  const [connectorHeight, setConnectorHeight] = useState(DEFAULT_PLAYER_H + 8);
-
-  useEffect(() => {
-    const measure = () => {
-      if (!mainRef.current || !curveSectionRef.current) return;
-      const mainTop = mainRef.current.getBoundingClientRect().top;
-      const curveTop = curveSectionRef.current.getBoundingClientRect().top;
-      setConnectorHeight(Math.max(0, Math.round(curveTop - mainTop + 8)));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    if (beatSyncSectionRef.current) ro.observe(beatSyncSectionRef.current);
-    window.addEventListener('resize', measure);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, [playerHeight]);
 
   useKeyboardShortcuts();
 
@@ -193,6 +158,7 @@ export default function EditorRoute() {
         flexDirection: 'column',
       }}
     >
+      <h1 className="visually-hidden">Rampcut speed ramp editor</h1>
       <TopBar
         onExportClick={() => setExportOpen(true)}
         onToggleSidebar={() => setSidebarOpen(v => !v)}
@@ -230,6 +196,8 @@ export default function EditorRoute() {
               position: 'relative',
               display: 'grid',
               // One row per preview/handle/panel/curve/tabs/timeline.
+              // The column may shrink below its content: the phone preset strip scrolls inside it.
+              gridTemplateColumns: 'minmax(0, 1fr)',
               gridTemplateRows: `${playerHeight}px 8px max-content max-content minmax(220px, 1fr) max-content 100px`,
               minWidth: 0,
               minHeight: 0,
@@ -247,12 +215,13 @@ export default function EditorRoute() {
             {/* Drag handle — resize the video preview pane (useful when switching
                 between 9:16 vertical and 16:9 horizontal footage) */}
             <div
-              onMouseDown={onResizerMouseDown}
+              onPointerDown={onResizerPointerDown}
               role="separator"
               aria-orientation="horizontal"
               aria-label="Resize video preview"
               style={{
                 height: 8,
+                touchAction: 'none',
                 cursor: 'row-resize',
                 display: 'flex',
                 alignItems: 'center',
@@ -268,7 +237,6 @@ export default function EditorRoute() {
             {/* Beat Sync panel */}
             <ErrorBoundary>
               <section
-                ref={beatSyncSectionRef}
                 style={{
                   backgroundColor: 'var(--color-curve-bg)',
                   overflowY: 'auto',
@@ -289,7 +257,6 @@ export default function EditorRoute() {
             {/* Curve editor */}
             <ErrorBoundary>
               <section
-                ref={curveSectionRef}
                 style={{
                   borderTop: '1px solid var(--color-border-subtle)',
                   borderBottom: '1px solid var(--color-border-subtle)',
@@ -298,9 +265,11 @@ export default function EditorRoute() {
                 }}
               >
                 {selectedSegment ? (
+                  <>
+                  <PresetStrip currentCurve={selectedSegment.curve} onSelect={(curve) => updateSegmentCurve(selectedSegment.id, curve)} />
                   <CurveEditor
                     curve={selectedSegment.curve}
-                    onChange={(curve) => updateSegmentCurve(selectedSegment.id, curve)}
+                    onChange={(curve, continuing) => updateSegmentCurve(selectedSegment.id, curve, continuing)}
                     height={148}
                     minSpeed={minSpeed}
                     maxSpeed={maxSpeed}
@@ -310,8 +279,8 @@ export default function EditorRoute() {
                     segmentStartTime={selectedSegment.startTime}
                     segmentEndTime={selectedSegment.endTime}
                     playheadTime={playheadTime}
-                    onScrubberX={setScrubberViewportX}
                   />
+                  </>
                 ) : (
                   <CurveEmptyState />
                 )}
@@ -330,24 +299,6 @@ export default function EditorRoute() {
               </section>
             </ErrorBoundary>
 
-            {/* Unified scrubber connector — visually extends the curve editor's
-                playhead needle up through the beat-sync gap toward the preview. */}
-            {scrubberLeft !== null && (
-              <div
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  left: scrubberLeft,
-                  width: 1,
-                  height: connectorHeight,
-                  background: 'linear-gradient(180deg, rgba(255,77,139,0) 0%, rgba(255,77,139,0.55) 60%, rgba(255,77,139,0.85) 100%)',
-                  pointerEvents: 'none',
-                  zIndex: 3,
-                }}
-              />
-            )}
-
-            <KeyboardHints />
           </main>
         </div>
       ) : (

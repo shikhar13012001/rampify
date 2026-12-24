@@ -465,7 +465,7 @@ export function ExportModal({ onClose }: ExportModalProps) {
                 </h2>
               </div>
               <p style={{ margin: 0, fontSize: 12, color: 'var(--color-text-subtle)' }}>
-                {exportResolution === '4k' ? '4K' : '1080p'} MP4 via ffmpeg.wasm
+                MP4, up to {exportResolution === '4k' ? '4K' : '1080p'}. Smaller clips keep their own size.
               </p>
             </div>
             <button
@@ -561,7 +561,7 @@ export function ExportModal({ onClose }: ExportModalProps) {
           )}
           {phase === 'idle' && tier === 'guest' && GUEST_EXPERIMENT.enabled && remaining > 0 && !blockedReason && (
             <Banner tone="info">
-              Your first export is on us — no account needed. Sign in afterwards for {SIGNED_IN_FREE_LIMIT} a month.
+              Your first export needs no account. Sign in afterwards for {SIGNED_IN_FREE_LIMIT} a month.
             </Banner>
           )}
           {/* Capability check: the export pipeline only ever processes the FIRST

@@ -16,11 +16,11 @@
   ],
   "rewrites": [
     {
-      "source": "/(pricing|changelog|roadmap|docs|about|privacy|terms|contact|editor)",
-      "destination": "/index.html"
+      "source": "/(editor|upgrade/success)",
+      "destination": "/app.html"
     },
     {
-      "source": "/upgrade/success",
+      "source": "/(pricing|changelog|roadmap|docs|about|privacy|terms|contact|features)",
       "destination": "/index.html"
     },
     {

@@ -76,15 +76,12 @@ export function Timeline() {
     return e.clientX - rect.left;
   }, []);
 
-  // ── Left-click: seek or start playhead drag ──────────────────────────
-  const onMouseDown = useCallback((e: React.MouseEvent) => {
+  // ── Press: seek, then scrub until release ──────────────────────────
+  const onPointerDown = useCallback((e: React.PointerEvent) => {
     if (!project || e.button !== 0) return;
     const x = canvasX(e);
-
-    if (isNearPlayhead(x)) {
-      isDragging.current = true;
-      return;
-    }
+    isDragging.current = true;
+    if (isNearPlayhead(x)) return;
 
     // Seek
     const t = xToTime(x);
@@ -97,18 +94,20 @@ export function Timeline() {
     }
   }, [project, canvasX, isNearPlayhead, xToTime, setPlayheadTime, segmentAtX, selectSegment]);
 
-  // ── Global mousemove/mouseup — ensures drag works outside canvas ─────
+  // ── Global move/up — ensures drag works outside canvas ─────
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
       if (!isDragging.current || !project) return;
       setPlayheadTime(xToTime(canvasX(e)));
     };
     const onUp = () => { isDragging.current = false; };
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
     return () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
     };
   }, [project, canvasX, xToTime, setPlayheadTime]);
 
@@ -165,10 +164,12 @@ export function Timeline() {
       {/* Single canvas — ruler, track, waveform, playhead all drawn here */}
       <canvas
         ref={canvasRef}
-        onMouseDown={onMouseDown}
+        role="img"
+        aria-label="Timeline. Drag to scrub, or use the left and right arrow keys."
+        onPointerDown={onPointerDown}
         onMouseMove={onMouseMove}
         onContextMenu={onContextMenu}
-        style={{ display: 'block', width: '100%', height: '100%', cursor: 'crosshair' }}
+        style={{ display: 'block', width: '100%', height: '100%', cursor: 'crosshair', touchAction: 'pan-y' }}
       />
 
       {/* Context menu */}

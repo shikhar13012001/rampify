@@ -202,6 +202,15 @@ export function remapTime(curve: SpeedCurve, inputTime: number, duration: number
 }
 
 /**
+ * Clip length divided by result length: 1.2 means the segment ends up 1.2 times
+ * shorter. The mean of the points' speeds is not this number (Whip Pan: 3.67).
+ */
+export function averageSpeed(curve: SpeedCurve): number {
+  const out = remapTime(curve, 1, 1);
+  return out > 0 ? 1 / out : 1;
+}
+
+/**
  * Human-readable speed multiplier at an absolute `time` (seconds) within
  * a segment of the given `duration`.
  */

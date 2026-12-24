@@ -1,127 +1,94 @@
 import { Link } from 'react-router-dom';
-import { FeaturePageLayout, FeatureSection, FeatureFaq } from '@/components/marketing/FeaturePageLayout';
+import { FeaturePageLayout, FeatureSection } from '@/components/marketing/FeaturePageLayout';
+import { BeatCurve } from '@/components/marketing/BeatCurve';
+import type { Faq } from '@/content/schema';
 
-// Real worked numbers — this is the same 120 BPM / 30s / ~60-beat case used
-// in CLAUDE.md's own smoke-test checklist ("Upload a 120 BPM metronome click
-// track, verify ~60 beats detected over 30 seconds"), not a new invented
-// example, so the math here is provably what the app actually does.
-const BPM = 120;
+const TEMPOS = [90, 120, 140];
 const TRACK_SECONDS = 30;
-const SECONDS_PER_BEAT = 60 / BPM;
-const EXPECTED_BEATS = Math.round(TRACK_SECONDS / SECONDS_PER_BEAT);
 
-const FAQ = [
-  {
-    q: 'How accurate is the beat timing?',
-    a: `With the worker's default hop size of 512 samples at 44.1kHz, timing resolution is about ±11.6ms. Passing hopSize: 220 to detectBeats tightens that to roughly ±5ms, at the cost of more compute — the default trades a little precision for speed.`,
-  },
-  {
-    q: 'What counts as a "detected beat"?',
-    a: 'A local peak in spectral flux — the half-wave-rectified frame-to-frame change in the spectrogram — that clears an adaptive threshold (1.5× the local mean) and sits at least 300ms after the previous detected peak. That’s an onset detector, not a music-theory beat tracker.',
-  },
-  {
-    q: 'Will it work on a waltz or a polyrhythmic track?',
-    a: 'It will detect transients either way, but for 3/4, 5/4, or polyrhythmic content those transients may line up with strong accents rather than the actual musical pulse. Rampcut reports a confidence score per track and flags anything under 0.8 as irregular so you know to double-check before applying a pattern.',
-  },
-  {
-    q: 'Does my audio file get uploaded anywhere?',
-    a: 'No. The file is decoded locally via the Web Audio API and the STFT analysis runs in a dedicated Web Worker on your machine. Nothing about the audio leaves your browser.',
-  },
-  {
-    q: 'What’s the difference between the three patterns?',
-    a: '"Peak on beat" spikes speed at each detected beat (good for music-video cuts), "dip on beat" slows down at each beat (the classic drop effect), and "bounce" alternates fast/slow between beats for continuous rhythmic energy. "Manual" just drops the detected beat timestamps onto your existing curve as keypoints, so you shape the speed yourself.',
-  },
+const FAQ: Faq[] = [
+  { q: 'Does my audio get uploaded?', a: 'No. Your browser decodes the track and finds the beats on your computer.' },
+  { q: 'Which audio files can I use?', a: 'Any audio file your browser can play, such as MP3 or WAV, up to 120 seconds and 100 MB.' },
+  { q: 'How precise are the beat markers?', a: 'Markers fall on steps of about 12 milliseconds at 44.1 kHz. One frame of 60 fps video lasts about 17 milliseconds.' },
+  { q: 'Is beat sync free?', a: 'Detecting beats is free. Applying a pattern to your clip needs Pro.' },
 ];
 
 export function BeatSyncFeature() {
   return (
     <FeaturePageLayout
       path="/features/beat-sync"
-      title="Beat Sync — Auto-Sync Video Cuts to Music | Rampcut"
-      description="Beat sync detects BPM and onset times with STFT spectral flux analysis, then snaps speed-curve keypoints to the beat. No manual tapping required."
-      eyebrow="Beat sync"
-      h1="Sync Video Cuts to the Beat Automatically"
-      intro="Upload a track, detect beats in seconds, and apply rhythm-mapped speed patterns — peak on beat, dip on beat, or bounce — without manual keyframe tapping."
+      name="Beat sync"
+      title="Beat Sync: Speed Ramps on the Music Beat | Rampcut"
+      description="Rampcut finds the beats in your track and shapes a speed ramp around them: fast on the beat, slow on the beat, or your own four-beat pattern. Pro feature."
+      h1="Put your speed ramps on the beat"
+      intro="Add a track, let Rampcut find the beats, and pick what your clip does on each one."
+      hero={<BeatCurve />}
+      primary={{ label: 'Try beat detection', to: '/editor?demo=1' }}
+      secondary={{ label: 'See Pro pricing', to: '/pricing' }}
+      note="Bring your track as an audio file. Detecting beats is free; applying a pattern to your clip needs Pro."
       faq={FAQ}
+      curves={['montage', 'heartbeat', 'double-tap']}
     >
-      <FeatureSection heading="How beat detection works">
-        <p style={{ margin: 0 }}>
-          Rampcut runs a short-time Fourier transform (STFT) in a Web Worker: a Hann-windowed
-          spectrogram is computed from the decoded audio, spectral flux is derived as the
-          half-wave-rectified difference between adjacent frames, and an adaptive threshold
-          (local mean × 1.5) picks onset peaks with a 300ms minimum gap. The result is a list
-          of beat timestamps at ±11.6ms resolution by default (tighter with a smaller hop size).
+      <FeatureSection heading="What does beat sync do?">
+        <p>
+          Beat sync finds strong hits in an audio track and builds a speed curve around them. Your clip then speeds up or slows down
+          in time with the music. It changes the speed of footage you already have; it does not cut or rearrange clips.
         </p>
       </FeatureSection>
 
-      <FeatureSection heading={`A worked example: a ${BPM} BPM track`}>
-        <p style={{ margin: '0 0 12px' }}>
-          A steady {BPM} BPM track has one beat every {SECONDS_PER_BEAT.toFixed(2)}s
-          (60 ÷ {BPM}). Over a {TRACK_SECONDS}-second clip, that works out to{' '}
-          {TRACK_SECONDS} ÷ {SECONDS_PER_BEAT.toFixed(2)} ≈ <strong>{EXPECTED_BEATS} beats</strong> —
-          this is the exact case in Rampcut's own smoke-test checklist: upload a {BPM} BPM
-          metronome click track and the detector should surface roughly {EXPECTED_BEATS} onsets
-          over {TRACK_SECONDS} seconds, each about {(SECONDS_PER_BEAT * 1000).toFixed(0)}ms apart.
+      <FeatureSection heading="Does it cut my clips to the beat?">
+        <p>
+          No. Rampcut changes playback speed on the beat and leaves your edit points alone. If you want several clips cut to a song
+          automatically, you need a beat-based montage tool. Use Rampcut when one continuous shot should pulse with the track.
         </p>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-          <thead>
-            <tr>
-              <th style={{ textAlign: 'left', padding: '6px 8px', borderBottom: '1px solid var(--color-clay-line)' }}>BPM</th>
-              <th style={{ textAlign: 'left', padding: '6px 8px', borderBottom: '1px solid var(--color-clay-line)' }}>Seconds per beat</th>
-              <th style={{ textAlign: 'left', padding: '6px 8px', borderBottom: '1px solid var(--color-clay-line)' }}>Beats in {TRACK_SECONDS}s</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td style={{ padding: '6px 8px' }}>{BPM}</td>
-              <td style={{ padding: '6px 8px' }}>{SECONDS_PER_BEAT.toFixed(2)}s</td>
-              <td style={{ padding: '6px 8px' }}>≈{EXPECTED_BEATS}</td>
-            </tr>
-            <tr>
-              <td style={{ padding: '6px 8px' }}>90</td>
-              <td style={{ padding: '6px 8px' }}>{(60 / 90).toFixed(2)}s</td>
-              <td style={{ padding: '6px 8px' }}>≈{Math.round(TRACK_SECONDS / (60 / 90))}</td>
-            </tr>
-            <tr>
-              <td style={{ padding: '6px 8px' }}>140</td>
-              <td style={{ padding: '6px 8px' }}>{(60 / 140).toFixed(2)}s</td>
-              <td style={{ padding: '6px 8px' }}>≈{Math.round(TRACK_SECONDS / (60 / 140))}</td>
-            </tr>
-          </tbody>
-        </table>
       </FeatureSection>
 
-      <FeatureSection heading="Steps to reproduce this">
-        <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.8 }}>
-          <li>
-            Open the <Link to="/editor?demo=1" style={{ color: 'var(--color-clay-teal-bright)' }}>editor</Link> and expand the Beat Sync panel in the sidebar.
-          </li>
-          <li>Upload an audio track (or a video with a music track) — detection runs in a Web Worker and typically finishes in under 2 seconds for a 30-second clip.</li>
-          <li>Check the reported confidence score; below 0.8 means the track may be irregular (see below).</li>
-          <li>Choose a pattern — Peak on beat, Dip on beat, Bounce, or Manual — and apply it to your clip.</li>
-          <li>Fine-tune any keypoint by hand in the curve editor, same as with any preset.</li>
+      <FeatureSection heading="The three patterns">
+        <ul>
+          <li><strong>Peak on beat</strong> bursts to 3× on each hit and runs at 0.5× between. It suits dance and sport.</li>
+          <li><strong>Slow on beat</strong> does the reverse. Each hit lands in slow motion.</li>
+          <li><strong>Custom</strong> takes four speeds and repeats them, one per beat.</li>
+        </ul>
+        <p>Apply a pattern, then drag any point on the curve to adjust it.</p>
+      </FeatureSection>
+
+      <FeatureSection heading="Sync a clip in five steps">
+        <ol>
+          <li>Open a clip in the <Link to="/editor?demo=1">editor</Link>.</li>
+          <li>Open the Beat sync panel and add your track.</li>
+          <li>Set the part of the song you want with "Music in" and "Music out".</li>
+          <li>Check the markers against what you hear, then choose a pattern.</li>
+          <li>Click "Apply to clip" and play it back before you export.</li>
         </ol>
       </FeatureSection>
 
-      <FeatureSection heading="Pattern presets">
-        <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.7 }}>
-          <li><strong>Peak on beat</strong> — speed spikes at each detected beat; great for music video cuts.</li>
-          <li><strong>Dip on beat</strong> — slow motion at each beat; the classic "drop" effect.</li>
-          <li><strong>Bounce</strong> — alternating fast/slow between beats; rhythmic energy.</li>
-          <li><strong>Manual</strong> — apply detected beats as keypoints on your existing curve.</li>
-        </ul>
+      <FeatureSection heading="How many beats fit in your clip?">
+        <div className="site-scroll">
+          <table className="site-table">
+            <thead><tr><th scope="col">Tempo</th><th scope="col">Time between beats</th><th scope="col">Beats in {TRACK_SECONDS} s</th></tr></thead>
+            <tbody>
+              {TEMPOS.map((bpm) => (
+                <tr key={bpm}><td>{bpm} BPM</td><td>{(60 / bpm).toFixed(2)} s</td><td>{Math.round((TRACK_SECONDS * bpm) / 60)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </FeatureSection>
 
-      <FeatureSection heading="Time signature awareness">
-        <p style={{ margin: 0 }}>
-          The spectral-flux detector finds transients, not musical beats in the strict sense.
-          For 3/4, 5/4, or polyrhythmic content, detected "beats" may align with strong accents
-          rather than the musical pulse. Rampcut reports a confidence score; anything below 0.8
-          is flagged as irregular so you know to verify before applying.
+      <FeatureSection heading="When detection gets it wrong">
+        <p>
+          Rampcut listens for sudden hits, so it can follow a loud accent instead of the pulse. Expect that in 3/4 or 5/4 time, in
+          layered rhythms, and in soft tracks without drums.
+        </p>
+        <p>The panel shows a confidence score. Below 0.8, compare the markers with the song before you apply a pattern.</p>
+      </FeatureSection>
+
+      <FeatureSection heading="How detection works">
+        <p>
+          Rampcut splits the track into short windows and compares the frequencies in each one with the window before. A jump that
+          stands 1.5 times above its surroundings counts as a beat. Two beats must sit at least 0.3 seconds apart.
         </p>
       </FeatureSection>
-
-      <FeatureFaq items={FAQ} />
     </FeaturePageLayout>
   );
 }

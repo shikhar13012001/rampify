@@ -4,7 +4,8 @@ import { loadProjectState,readProjectManifest,restoreManifest } from '@/lib/proj
 import { readVideoMetadata, isAcceptedVideoFile, getRejectedFileMessage } from '@/lib/videoMetadata';
 import { checkExportCapabilities } from '@/lib/browserCapabilities';
 import { trackEvent } from '@/lib/analytics';
-import { heroMoment, PRESETS } from '@/lib/presets';
+import { PRESETS } from '@/lib/presets';
+import { findDemoClip } from '@/content/demoClips';
 import { readPendingCurveFromLocation } from '@/lib/curveLink';
 import type { Segment, SpeedCurve } from '@/types/editor';
 
@@ -15,17 +16,6 @@ function resolvePresetCurveById(id: string): SpeedCurve | null {
   const preset = PRESETS.find((p) => p.id === id);
   return preset ? preset.curve : null;
 }
-
-// The homepage's "Try a demo clip" CTA (Landing.tsx) links to /editor?demo=1.
-// The clip itself is fully procedural (ffmpeg lavfi generators — see
-// scripts/generate-demo-clip.sh), never real footage, and in-frame labeled
-// as a sample — see docs/validation/HOMEPAGE.md for why. The curve applied
-// here (heroMoment) must stay the SAME preset referenced by the homepage's
-// before/after section once that ships with a real asset, so the demo
-// project genuinely "opens with the matching curve or preset" rather than a
-// coincidentally different one.
-const DEMO_CLIP_URL = '/demo/sample-clip.mp4';
-const DEMO_PRESET = heroMoment;
 
 function getSavedFileName(): string | null {
   try {
@@ -55,7 +45,7 @@ export function DropZone() {
 
   // Curve Links (/editor?c=...) and Curve Library deep links (/editor?p=...)
   // — read once at mount via a lazy initializer, same reasoning as
-  // `wantsDemo` below. Applied to the first segment of whatever loads next,
+  // `wantedDemo` below. Applied to the first segment of whatever loads next,
   // demo or own file, per src/lib/curveLink.ts's contract.
   const [pendingCurve] = useState(() =>
     readPendingCurveFromLocation(window.location, resolvePresetCurveById)
@@ -68,11 +58,14 @@ export function DropZone() {
     window.history.replaceState(null, '', window.location.pathname);
   }, [pendingCurve]);
 
-  const loadDemoClip = useCallback(async () => {
+  // /editor?demo=1 (or ?demo=dunk) opens a clip from src/content/demoClips.ts
+  // with the same curve the site shows next to it.
+  const loadDemoClip = useCallback(async (clipId: string | null = null) => {
+    const demo = findDemoClip(clipId);
     setError(null);
     setIsLoading(true);
     try {
-      const res = await fetch(DEMO_CLIP_URL);
+      const res = await fetch(demo.src);
       if (!res.ok) throw new Error('Could not load the demo clip. Try again, or choose your own video.');
       const blob = await res.blob();
       const file = new File([blob], 'rampcut-demo-clip.mp4', { type: 'video/mp4' });
@@ -88,7 +81,7 @@ export function DropZone() {
         id: `seg_${Date.now()}`,
         startTime: 0,
         endTime: videoFile.duration,
-        curve: pendingCurve?.curve ?? DEMO_PRESET,
+        curve: pendingCurve?.curve ?? demo.curve,
       };
       setProject({ file: videoFile, segments: [segment] });
       useEditorStore.getState().setIsDemoProject(true);
@@ -121,13 +114,10 @@ export function DropZone() {
   // the effect body itself) so the second effect invocation still knows a
   // demo was requested even after the first invocation's cleanup already
   // stripped the query param.
-  const [wantsDemo] = useState(() => {
-    const params = new URLSearchParams(window.location.search);
-    return params.get('demo') === '1';
-  });
+  const [wantedDemo] = useState(() => new URLSearchParams(window.location.search).get('demo'));
 
   useEffect(() => {
-    if (!wantsDemo) return;
+    if (!wantedDemo) return;
     // Stripped immediately so a refresh, back-navigation, or dropping a
     // real file afterward doesn't re-trigger it.
     window.history.replaceState(null, '', window.location.pathname);
@@ -137,9 +127,9 @@ export function DropZone() {
     // react-hooks/set-state-in-effect rule flags as a synchronous setState
     // inside an effect body even though it's genuinely an async data load,
     // not a "sync state to a prop" pattern the rule is meant to catch.
-    const timer = setTimeout(() => { void loadDemoClip(); }, 0);
+    const timer = setTimeout(() => { void loadDemoClip(wantedDemo); }, 0);
     return () => clearTimeout(timer);
-  }, [wantsDemo, loadDemoClip]);
+  }, [wantedDemo, loadDemoClip]);
 
   const handleFile = useCallback(
     async (file: File) => {

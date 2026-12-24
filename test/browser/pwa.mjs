@@ -7,7 +7,7 @@ let version='A';const server=createServer((req,res)=>{
  if(pathname.startsWith('/api/')){res.writeHead(503,{'Content-Type':'application/json'}).end('{"error":"Offline test API"}');return;}
  const found=existsSync(target)&&statSync(target).isFile();
  if(!found&&(pathname.startsWith('/_vercel/')||extname(pathname))){res.writeHead(404).end();return;}
- const file=found?target:resolve(root,'index.html');
+ const page=resolve(target,'index.html');const file=found?target:existsSync(page)?page:resolve(root,'app.html');
  const types={'.js':'text/javascript','.mjs':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.wasm':'application/wasm','.webmanifest':'application/manifest+json','.mp4':'video/mp4','.svg':'image/svg+xml','.ttf':'font/ttf','.woff2':'font/woff2'};
  res.setHeader('Content-Type',types[extname(file)]||'application/octet-stream');res.setHeader('Cache-Control','no-store');
  let body=readFileSync(file);if(pathname==='/sw.js')body=Buffer.concat([body,Buffer.from('\n/* isolated lifecycle revision '+version+' */')]);res.end(body);

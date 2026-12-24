@@ -1,51 +1,49 @@
-import { Helmet } from 'react-helmet-async';
+import { useEffect } from 'react';
+import { SITE_URL } from '@/config/brand.mjs';
+import { recordHead } from '@/lib/seoHead';
 
 interface SeoProps {
   title: string;
   description: string;
-  path: string; // e.g. '/pricing' — appended to the canonical base URL
-  // Optional: override the OG/Twitter title (defaults to `title`)
-  socialTitle?: string;
-  // Optional: extra JSON-LD blocks to inject on this page
+  /** Route path, e.g. '/pricing'. Appended to SITE_URL for the canonical. */
+  path: string;
   jsonLd?: Record<string, unknown>[];
 }
 
-// Canonical base URL — matches the URL in index.html's <link rel="canonical">,
-// and the SITE_URL baked into scripts/prerender-seo.mjs's static output for
-// the prerendered routes. Exported so FeaturePageLayout.tsx doesn't keep its
-// own separate copy (it used to — see docs/validation/STATUS.md's H1 finding).
-import { SITE_URL, BRAND } from '@/config/brand.mjs';
-export { SITE_URL };
+function setAttribute(selector: string, attribute: string, value: string) {
+  document.head.querySelector(selector)?.setAttribute(attribute, value);
+}
 
-export function Seo({ title, description, path, socialTitle, jsonLd }: SeoProps) {
-  const canonicalUrl = `${SITE_URL}${path}`;
-  const ogTitle = socialTitle ?? title;
+/**
+ * The only place a page's head tags come from. At build time the values are
+ * recorded for scripts/prerender-seo.mjs. In the browser the tags already in
+ * the document are updated in place, so there is never a second canonical,
+ * description or JSON-LD block after an in-app navigation.
+ */
+export function Seo({ title, description, path, jsonLd = [] }: SeoProps) {
+  if (import.meta.env.SSR) recordHead({ title, description, path, jsonLd });
 
-  return (
-    <Helmet>
-      <title>{title}</title>
-      <meta name="description" content={description} />
-      <link rel="canonical" href={canonicalUrl} />
+  const serialized = JSON.stringify(jsonLd);
+  useEffect(() => {
+    const url = `${SITE_URL}${path}`;
+    document.title = title;
+    setAttribute('link[rel="canonical"]', 'href', url);
+    setAttribute('meta[name="description"]', 'content', description);
+    setAttribute('meta[property="og:url"]', 'content', url);
+    for (const selector of ['meta[property="og:title"]', 'meta[name="twitter:title"]']) {
+      setAttribute(selector, 'content', title);
+    }
+    for (const selector of ['meta[property="og:description"]', 'meta[name="twitter:description"]']) {
+      setAttribute(selector, 'content', description);
+    }
+    document.head.querySelectorAll('script[type="application/ld+json"]').forEach((node) => node.remove());
+    for (const block of JSON.parse(serialized) as unknown[]) {
+      const script = document.createElement('script');
+      script.type = 'application/ld+json';
+      script.textContent = JSON.stringify(block);
+      document.head.append(script);
+    }
+  }, [title, description, path, serialized]);
 
-      {/* Open Graph */}
-      <meta property="og:type" content="website" />
-      <meta property="og:url" content={canonicalUrl} />
-      <meta property="og:site_name" content={BRAND} />
-      <meta property="og:title" content={ogTitle} />
-      <meta property="og:description" content={description} />
-      <meta property="og:image" content={`${SITE_URL}/og-image.png`} />
-
-      {/* Twitter Card */}
-      <meta name="twitter:card" content="summary_large_image" />
-      <meta name="twitter:title" content={ogTitle} />
-      <meta name="twitter:description" content={description} />
-      <meta name="twitter:image" content={`${SITE_URL}/og-image.png`} />
-
-      {jsonLd?.map((block, i) => (
-        <script key={i} type="application/ld+json">
-          {JSON.stringify(block)}
-        </script>
-      ))}
-    </Helmet>
-  );
+  return null;
 }

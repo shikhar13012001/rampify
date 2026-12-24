@@ -58,6 +58,7 @@ describe('vercel.json rewrite — known SPA routes vs. unknown paths', () => {
     '/privacy',
     '/terms',
     '/contact',
+    '/features',
     '/editor',
     '/upgrade/success',
     '/features/speed-ramp',
@@ -131,5 +132,15 @@ describe('vercel.json redirects — legacy hosts consolidate to the canonical do
       expect(rule.source).toBe('/:path*');
       expect(rule.destination).toContain(':path*');
     }
+  });
+});
+
+describe('.vercelignore', () => {
+  it('uploads every HTML file the build starts from', () => {
+    const root = join(__dirname, '..', '..');
+    const inputs = [...readFileSync(join(root, 'vite.config.ts'), 'utf-8').matchAll(/__dirname, '([\w-]+\.html)'/g)].map((m) => m[1]);
+    const allowed = readFileSync(join(root, '.vercelignore'), 'utf-8').split(/\r?\n/);
+    expect(inputs).toContain('app.html');
+    for (const file of inputs) expect(allowed).toContain(`!${file}`);
   });
 });

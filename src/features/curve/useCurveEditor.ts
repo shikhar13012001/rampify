@@ -11,6 +11,8 @@ export const PAD_R = 8;
 export const PAD_T = 8;
 export const PAD_B = 8;
 const HIT_R = 10;
+const TOUCH_HIT_R = 24;
+const DOUBLE_PRESS_MS = 350;
 const SAMPLES = 200;
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -27,7 +29,8 @@ export interface CurveEditorOptions {
   curve: SpeedCurve;
   width: number;
   height: number;
-  onChange: (curve: SpeedCurve) => void;
+  /** `continuing` is true for every update after the first in one drag. */
+  onChange: (curve: SpeedCurve, continuing?: boolean) => void;
   minSpeed: number;
   maxSpeed: number;
   /** Normalized [0,1] playhead position within this curve's segment, or null when the
@@ -38,6 +41,8 @@ export interface CurveEditorOptions {
 interface DragState {
   index: number;
   isEndpoint: boolean;
+  /** Already has an undo step, so further moves must not add one. */
+  recorded: boolean;
 }
 
 // ─── Coordinate utilities ─────────────────────────────────────────────────────
@@ -81,6 +86,7 @@ export function useCurveEditor(
   { curve, width, height, onChange, minSpeed, maxSpeed, playheadNorm }: CurveEditorOptions,
 ) {
   const dragRef  = useRef<DragState | null>(null);
+  const lastPressRef = useRef({ time: 0, x: 0, y: 0 });
   const [hoveredIndex, setHoveredIndex]   = useState<number | null>(null);
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
 
@@ -89,13 +95,17 @@ export function useCurveEditor(
     [width, height, minSpeed, maxSpeed],
   );
 
-  const hitTest = useCallback((cx: number, cy: number): number | null => {
+  // Nearest point within reach; a finger gets a wider radius than a cursor.
+  const hitTest = useCallback((cx: number, cy: number, radius = HIT_R): number | null => {
     const { toCanvas } = coords();
+    let best: number | null = null;
+    let bestDist = radius;
     for (let i = 0; i < curve.points.length; i++) {
       const { x, y } = toCanvas(curve.points[i].time, curve.points[i].speed);
-      if (Math.hypot(cx - x, cy - y) <= HIT_R) return i;
+      const dist = Math.hypot(cx - x, cy - y);
+      if (dist <= bestDist) { best = i; bestDist = dist; }
     }
-    return null;
+    return best;
   }, [curve.points, coords]);
 
   // The point currently being interacted with — dragging takes priority over hover.
@@ -232,78 +242,86 @@ export function useCurveEditor(
     ctx.restore();
   }, [canvasRef, curve, width, height, hoveredIndex, draggingIndex, minSpeed, maxSpeed, playheadNorm]);
 
-  // ── Mouse events ──────────────────────────────────────────────────────────
-  const onMouseDown = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
-    const rect = (e.target as HTMLCanvasElement).getBoundingClientRect();
-    const cx = (e.clientX - rect.left);
-    const cy = (e.clientY - rect.top);
-    const hit = hitTest(cx, cy);
+  // ── Pointer events (mouse, touch and pen) ─────────────────────────────────
+  const removePoint = useCallback((index: number) => {
+    // The first and last points hold the segment's edges and cannot go.
+    if (index === 0 || index === curve.points.length - 1) return;
+    onChange({ ...curve, points: curve.points.filter((_, i) => i !== index) });
+  }, [curve, onChange]);
 
-    if (hit !== null) {
-      dragRef.current = {
-        index: hit,
-        isEndpoint: hit === 0 || hit === curve.points.length - 1,
-      };
-      setDraggingIndex(hit);
-    } else {
-      // Add point on click
-      const { fromCanvas } = coords();
-      const { time, speed } = fromCanvas(cx, cy);
-      const newPt: SpeedPoint = { time, speed };
-      const newPoints = [...curve.points, newPt].sort((a, b) => a.time - b.time);
-      onChange({ ...curve, points: newPoints });
+  const onPointerDown = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0) return;
+    const { cx, cy } = localXY(e);
+    const hit = hitTest(cx, cy, e.pointerType === 'mouse' ? HIT_R : TOUCH_HIT_R);
+
+    const last = lastPressRef.current;
+    const isDouble = e.timeStamp - last.time < DOUBLE_PRESS_MS && Math.hypot(cx - last.x, cy - last.y) < TOUCH_HIT_R;
+    lastPressRef.current = { time: isDouble ? 0 : e.timeStamp, x: cx, y: cy };
+    if (hit !== null && isDouble) {
+      removePoint(hit);
+      return;
     }
-  }, [curve, hitTest, coords, onChange]);
 
-  const onMouseMove = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
-    const rect = (e.target as HTMLCanvasElement).getBoundingClientRect();
-    const cx = (e.clientX - rect.left);
-    const cy = (e.clientY - rect.top);
-
-    if (dragRef.current !== null) {
-      const drag = dragRef.current;
+    // Keeps the drag alive when the pointer leaves the canvas.
+    e.currentTarget.setPointerCapture(e.pointerId);
+    let index = hit;
+    if (index === null) {
       const { fromCanvas } = coords();
-      const { time, speed } = fromCanvas(cx, cy);
-      const pts = curve.points;
-
-      const newPoints = pts.map((p, i) => {
-        if (i !== drag.index) return p;
-        if (drag.isEndpoint) return { ...p, speed };
-
-        // Clamp time between neighbors
-        const prevT = i > 0 ? pts[i - 1].time + 0.001 : 0;
-        const nextT = i < pts.length - 1 ? pts[i + 1].time - 0.001 : 1;
-        return { time: Math.max(prevT, Math.min(nextT, time)), speed };
-      });
-
-      onChange({ ...curve, points: newPoints });
+      const newPt: SpeedPoint = fromCanvas(cx, cy);
+      const points = [...curve.points, newPt].sort((a, b) => a.time - b.time);
+      index = points.indexOf(newPt);
+      onChange({ ...curve, points });
+      dragRef.current = { index, isEndpoint: false, recorded: true };
     } else {
-      setHoveredIndex(hitTest(cx, cy));
+      dragRef.current = { index, isEndpoint: index === 0 || index === curve.points.length - 1, recorded: false };
     }
+    setDraggingIndex(index);
+  }, [curve, hitTest, coords, onChange, removePoint]);
+
+  const onPointerMove = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
+    const { cx, cy } = localXY(e);
+    const drag = dragRef.current;
+    if (!drag) {
+      if (e.pointerType === 'mouse') setHoveredIndex(hitTest(cx, cy));
+      return;
+    }
+
+    const { time, speed } = coords().fromCanvas(cx, cy);
+    const pts = curve.points;
+    const newPoints = pts.map((p, i) => {
+      if (i !== drag.index) return p;
+      if (drag.isEndpoint) return { ...p, speed };
+
+      // Clamp time between neighbors
+      const prevT = i > 0 ? pts[i - 1].time + 0.001 : 0;
+      const nextT = i < pts.length - 1 ? pts[i + 1].time - 0.001 : 1;
+      return { time: Math.max(prevT, Math.min(nextT, time)), speed };
+    });
+    onChange({ ...curve, points: newPoints }, drag.recorded);
+    drag.recorded = true;
   }, [curve, coords, hitTest, onChange]);
 
-  const onMouseUp = useCallback(() => {
+  const onPointerUp = useCallback(() => {
     dragRef.current = null;
     setDraggingIndex(null);
   }, []);
+
+  const onPointerLeave = useCallback(() => setHoveredIndex(null), []);
 
   const onContextMenu = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     e.preventDefault();
-    const rect = (e.target as HTMLCanvasElement).getBoundingClientRect();
-    const cx = (e.clientX - rect.left);
-    const cy = (e.clientY - rect.top);
+    const { cx, cy } = localXY(e);
     const hit = hitTest(cx, cy);
-    // Cannot delete endpoints
-    if (hit !== null && hit !== 0 && hit !== curve.points.length - 1) {
-      onChange({ ...curve, points: curve.points.filter((_, i) => i !== hit) });
-    }
-  }, [curve, hitTest, onChange]);
+    if (hit !== null) removePoint(hit);
+  }, [hitTest, removePoint]);
 
-  const onMouseLeave = useCallback(() => {
-    setHoveredIndex(null);
-    setDraggingIndex(null);
-    dragRef.current = null;
-  }, []);
+  return {
+    canvasHandlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onPointerLeave, onContextMenu },
+    activePoint,
+  };
+}
 
-  return { onMouseDown, onMouseMove, onMouseUp, onContextMenu, onMouseLeave, activePoint };
+function localXY(e: React.MouseEvent<HTMLCanvasElement>) {
+  const rect = e.currentTarget.getBoundingClientRect();
+  return { cx: e.clientX - rect.left, cy: e.clientY - rect.top };
 }

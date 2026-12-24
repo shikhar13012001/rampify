@@ -123,7 +123,8 @@ interface EditorActions {
   setPlaying: (playing: boolean) => void;
   addSegment: (segment: Segment) => void;
   deleteSegment: (segmentId: string) => void;
-  updateSegmentCurve: (segmentId: string, curve: SpeedCurve) => void;
+  /** `continuing` marks later updates of one drag, which share its single undo step. */
+  updateSegmentCurve: (segmentId: string, curve: SpeedCurve, continuing?: boolean) => void;
   selectSegment: (id: string | null) => void;
   setExportProgress: (progress: number | null) => void;
   setExporting: (isExporting: boolean) => void;
@@ -370,11 +371,11 @@ export const useEditorStore = create<EditorState & EditorActions>((set) => ({
       };
     }),
 
-  updateSegmentCurve: (segmentId, curve) =>
+  updateSegmentCurve: (segmentId, curve, continuing = false) =>
     set((state) => {
       if (!state.project) return state;
       return {
-        history: [...state.history.slice(-MAX_HISTORY + 1), state.project],
+        history: continuing ? state.history : [...state.history.slice(-MAX_HISTORY + 1), state.project],
         project: {
           ...state.project,
           segments: state.project.segments.map((segment) =>

@@ -204,7 +204,7 @@ export function BatchPanel({ onClose }: BatchPanelProps) {
               opacity: !activeCurve || clips.length === 0 || isProcessing ? 0.5 : 1,
             }}
           >
-            Batch Apply curve
+            Use current curve
           </button>
           <button
             type="button"

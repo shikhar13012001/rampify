@@ -19,7 +19,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     // Offline PWA. Deliberately minimal scope:
-    //  - precache: the app shell (index.html + js/css chunks + svg). Small.
+    //  - precache: the app shell (app.html + js/css chunks + svg). Small.
     //  - runtime CacheFirst: the heavy pieces the editor fetches on demand
     //    (ffmpeg-core wasm chunk under /assets, onnxruntime-web's wasm from
     //    jsdelivr, the demo clip). Marketing visitors never download them;
@@ -42,7 +42,7 @@ export default defineConfig({
         // ffmpeg-core.js is ~1 MB of glue; keep it out of precache and let
         // runtime caching pick it up together with its wasm.
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
-        navigateFallback: '/index.html',
+        navigateFallback: '/app.html',
         navigateFallbackAllowlist: [/^\/editor(\/|$|\?)/],
         navigateFallbackDenylist: [/^\/api\//, /^\/_vercel\//, /^\/__\//],
         cleanupOutdatedCaches: true,
@@ -132,6 +132,12 @@ export default defineConfig({
   assetsInclude: ['**/*.wasm'],
   build: {
     rollupOptions: {
+      // index.html is the template for the prerendered marketing pages;
+      // app.html is the empty shell for /editor and /upgrade/success.
+      input: {
+        index: path.resolve(__dirname, 'index.html'),
+        app: path.resolve(__dirname, 'app.html'),
+      },
       output: {
         // Split heavy, stable vendor deps into their own chunks so they cache
         // independently of the app code. Improves repeat-visit LCP by avoiding

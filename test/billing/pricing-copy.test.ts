@@ -13,7 +13,7 @@ import { join } from 'path';
 const root = join(__dirname, '..', '..');
 const pricingTableSrc = readFileSync(join(root, 'src', 'components', 'marketing', 'PricingTable.tsx'), 'utf-8');
 const pricingPageSrc = readFileSync(join(root, 'src', 'pages', 'Pricing.tsx'), 'utf-8');
-const indexHtml = readFileSync(join(root, 'index.html'), 'utf-8');
+const landingSrc = readFileSync(join(root, 'src', 'pages', 'Landing.tsx'), 'utf-8');
 const planConfigSrc = readFileSync(join(root, 'src', 'lib', 'planConfig.ts'), 'utf-8');
 
 describe('pricing copy matches the shared entitlement configuration', () => {
@@ -81,9 +81,9 @@ describe('cancellation copy matches the real 2-step flow, not a fabricated one c
     expect(pricingPageSrc).not.toMatch(/one click/i);
   });
 
-  it('index.html\'s FAQPage JSON-LD matches the same corrected claim', () => {
-    expect(indexHtml).toContain('customer portal');
-    expect(indexHtml).not.toMatch(/one click/i);
+  it('the home page FAQ (and the FAQPage JSON-LD built from it) makes the same claim', () => {
+    expect(landingSrc).toContain('customer portal');
+    expect(landingSrc).not.toMatch(/one click/i);
   });
 });
 

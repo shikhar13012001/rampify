@@ -1,6 +1,16 @@
 import { useEffect } from 'react';
 import { useEditorStore } from '@/store/editorStore';
 
+/** True when a key press belongs to the focused control or an open dialog.
+ *  Space on a button is ignored only for keyboard focus, so clicking a preset
+ *  and then pressing Space still plays the clip. */
+export function ignoresShortcut(target: HTMLElement, code: string, dialogOpen: boolean): boolean {
+  if (dialogOpen || target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return true;
+  if (code !== 'Space' && code !== 'Enter') return false;
+  const pressable = /^(BUTTON|A|SUMMARY)$/.test(target.tagName) || target.getAttribute('role') === 'button';
+  return pressable && target.matches(':focus-visible');
+}
+
 export function useKeyboardShortcuts() {
   const isPlaying       = useEditorStore((s) => s.isPlaying);
   const isExporting     = useEditorStore((s) => s.isExporting);
@@ -15,8 +25,7 @@ export function useKeyboardShortcuts() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement).tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (ignoresShortcut(e.target as HTMLElement, e.code, !!document.querySelector('[aria-modal="true"]'))) return;
 
       // Ctrl+Z — undo
       if ((e.ctrlKey || e.metaKey) && e.key === 'z') {

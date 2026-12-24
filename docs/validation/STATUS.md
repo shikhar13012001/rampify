@@ -3151,3 +3151,24 @@ Owner asked me to configure Firebase myself. Using the owner's logged-in Firebas
   menu now says no billing account is linked instead of "try again" (`src/lib/auth.tsx`). Cause of the missing id
   not confirmed (production data not read).
 - **Rollback:** revert the commit. **Needs:** approval to commit, push and deploy.
+
+## 2026-12-24 - Site rewrite, editor fixes and policy corrections (branch `feat/sxo-seo-ux-upgrade`, PR for owner review)
+
+- **Site:** every public page now ships its full text in the HTML (build-time render of the real app, then hydration), with
+  one set of head tags, a generated sitemap and a new `/features` page. All marketing pages rewritten. The unsupported-browser
+  block covers only the editor and upgrade pages.
+- **Demo clips:** punch, dunk and kick stock clips replace the old third-party footage. Each plays at real speed, then slows
+  on impact along a Bezier curve. Sources and open rights notes: `docs/gsc/DEMO_FOOTAGE.md`.
+- **Editor bugs fixed:** the slow-motion shading blocked clicks and drags on that part of the curve; one drag took many undos;
+  Space played the video while a control had focus; the timeline showed the mean of the points as the speed (Whip Pan: 3.67x
+  instead of about 1.2x); phone layout ran off screen; the Impact Drop preset (0.08x) was below the project format's minimum
+  and is now 0.1x; the export window said 1080p for smaller clips.
+- **Claims removed because no code backs them:** student discount, "answered first" support, Studio plan, founder's name in
+  the changelog, competitor mentions, and roadmap items that already exist. The 14-day refund stays: checkout states it.
+- **Privacy policy and Terms corrected against the code.** Privacy now lists Hugging Face, jsDelivr, Google Fonts and Google
+  Analytics, says analytics are linked to the account after sign-in, and no longer says the database stores the email.
+  Terms: Free is 1080p (was 720p); cancelling is in the account menu. **Owner to review both.**
+- **Untouched:** export engine, sign-in, payments, API, prices, response headers, analytics event names.
+- **Rollback:** revert the merge commit.
+- **Open for the owner:** demo footage marks (glove logo, jersey); the Terms promise 30 days' email notice of material changes
+  and nothing in the code sends email; the Google sign-in tag's inline `onerror` would be blocked if the CSP is enforced.

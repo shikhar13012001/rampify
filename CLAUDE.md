@@ -335,6 +335,39 @@ users/{uid}/export_logs/{logId}
   exportedAt: Timestamp
 ```
 
+## Marketing pages, metadata and copy (permanent rules)
+
+**Rendering.** `npm run build` renders the real `<App/>` for every public route (`src/entry-prerender.tsx` +
+`scripts/prerender-seo.mjs`) and the browser hydrates it. Pages are the only source of their text: never add route HTML
+to the script. `/editor` and `/upgrade/*` stay client-rendered from `app.html`.
+- First render must match the server. Read `window`, storage or time after `useHydrated()`, not during render.
+- Write an H1 as one string. Adjacent text and expressions put `<!-- -->` in the HTML.
+- Responsive rules use classes in `globals.css`, never `[style*=...]` selectors.
+
+**Adding a public page.** Add the route to `App.tsx`, `src/content/routes.mjs` and the `vercel.json` rewrites, use
+`SitePage` or `FeaturePageLayout`, and link to it from another page. The sitemap is generated; do not add one to `public/`.
+Change a route's `updated` date only when its content changes.
+
+**Metadata** (enforced by `test/seo/prerendered-routes.test.ts`): one title (60 characters or fewer), description (80 to
+160), canonical and `og:title` per page; one H1; no skipped heading levels; every internal link and image exists.
+
+**Structured data.** Use the helpers in `src/content/schema.ts`. App markup on `/` only; `FAQPage` only from questions
+visible on the page. Never add ratings, reviews, `HowTo` or `VideoObject`.
+
+**The code is the source of truth for claims.** Read prices and limits from `planConfig.ts` and `exportPolicy.ts`. Do not
+publish discounts, support promises, user counts, benchmarks, competitor claims or roadmap dates that nothing in the
+code backs. Privacy text must match `api/` and `src/lib/analytics.ts`: update it in the same change that stores or sends
+something new.
+
+**Copy.** Short, concrete, active voice, no em dashes, paragraphs of three lines or fewer on desktop. Banned: elevate,
+seamless, unlock, game-changer, supercharge, revolutionize, delve.
+
+**Demo clips.** Sources and licence are in `docs/gsc/DEMO_FOOTAGE.md`; curves are in `src/content/demoClips.ts`. They are
+Bezier with one lowest point and a faster shoulder on each side, because two equal points in a row make the smoothed line
+overshoot. Footage must show recognisable action at real speed, then slowed.
+
+**Average speed** of a segment is `averageSpeed()` in `curveMath.ts`, not the mean of its points.
+
 ## Known limitations
 
 1. **Optical flow quality on integrated GPUs**: RIFE inference with WebGL EP on iGPUs

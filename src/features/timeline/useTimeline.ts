@@ -1,6 +1,7 @@
 import { useEffect, useCallback } from 'react';
 import type { RefObject } from 'react';
 import type { Segment } from '@/types/editor';
+import { averageSpeed } from '@/lib/curveMath';
 
 // ─── Layout constants (CSS pixels) ──────────────────────────────────────────
 export const RULER_H = 24;
@@ -38,12 +39,6 @@ function tickLabel(t: number, major: number): string {
 }
 
 // ─── Speed → representative color ────────────────────────────────────────────
-function avgSpeed(seg: Segment): number {
-  const { points } = seg.curve;
-  if (points.length === 0) return 1;
-  return points.reduce((s, p) => s + p.speed, 0) / points.length;
-}
-
 function speedColor(speed: number): string {
   if (speed < 0.5) return '#2d8d8d';   // slow  → Clay teal-bright
   if (speed < 0.8) return '#a4d4c5';   // slow-ish → Clay mint
@@ -164,14 +159,14 @@ export function useTimeline(
       ctx.stroke();
 
       if (isMaj && x > 14 && x < W - 14) {
-        ctx.fillStyle = '#8a8a8a';
+        ctx.fillStyle = '#6b6b6b';
         ctx.textAlign = 'center';
         ctx.fillText(tickLabel(t, major), x, 3);
       }
     }
 
     // Label "0" at far left
-    ctx.fillStyle = '#8a8a8a';
+    ctx.fillStyle = '#6b6b6b';
     ctx.textAlign = 'left';
     ctx.fillText('0', 3, 3);
 
@@ -195,7 +190,8 @@ export function useTimeline(
       const x1 = (seg.startTime / duration) * W;
       const x2 = (seg.endTime / duration) * W;
       const sw = Math.max(x2 - x1, 2);
-      const speed = avgSpeed(seg);
+      const speed = averageSpeed(seg.curve);
+      const steady = seg.curve.points.every((p) => p.speed === seg.curve.points[0].speed);
       const col = speedColor(speed);
       const isSelected = seg.id === selectedSegmentId;
       const sy = trackY + segPad;
@@ -215,15 +211,15 @@ export function useTimeline(
       ctx.strokeRect(x1 + inset, sy + inset, sw - ctx.lineWidth, segH - ctx.lineWidth);
 
       // Speed label — only when wide enough to fit
-      if (sw > 44) {
+      if (sw > (steady ? 44 : 76)) {
         ctx.font = 'bold 11px "JetBrains Mono", monospace';
-        ctx.fillStyle = col + 'DD';
+        ctx.fillStyle = '#0a0a0a';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`${speed.toFixed(2)}×`, x1 + sw / 2, trackY + TRACK_H / 2);
+        ctx.fillText(`${steady ? '' : 'avg '}${speed.toFixed(2)}×`, x1 + sw / 2, trackY + TRACK_H / 2);
       }
 
-      // Slow-segment quality hint badge (avgSpeed < 0.5, segment wide enough)
+      // Slow-segment quality hint badge (average below 0.5×, segment wide enough)
       if (speed < 0.5 && sw > 68) {
         const smooth  = isPro && ofEnabled;
         const badgeTxt = smooth ? '✦ Smooth' : '△ Choppy';

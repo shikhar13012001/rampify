@@ -1,13 +1,9 @@
-import { ClayNav } from '@/components/marketing/ClayNav';
-import { Footer } from '@/components/marketing/Footer';
-import { Seo } from '@/components/Seo';
+import { SitePage } from '@/components/marketing/SitePage';
 
 const ENTRIES = [
   {
     version: '2.5.0',
     date: 'September 8, 2026',
-    tag: 'Improved',
-    tagColor: 'var(--color-clay-teal-bright)',
     title: 'Switched billing to Dodo Payments',
     changes: [
       'Rampcut now bills through Dodo Payments, our Merchant of Record — this adds UPI as a payment method for customers in India, alongside cards, Apple Pay, and Google Pay.',
@@ -18,8 +14,6 @@ const ENTRIES = [
   {
     version: '2.4.0',
     date: 'June 24, 2026',
-    tag: 'New',
-    tagColor: 'var(--color-clay-pink)',
     title: 'AI frame interpolation now supports ultra quality (×8)',
     changes: [
       'Added ultra quality preset for RIFE interpolation — generates 8× frames for dramatic slow motion.',
@@ -30,8 +24,6 @@ const ENTRIES = [
   {
     version: '2.3.0',
     date: 'June 10, 2026',
-    tag: 'New',
-    tagColor: 'var(--color-clay-teal-bright)',
     title: 'Beat sync with auto-detection',
     changes: [
       'STFT spectral flux beat detection runs in a Web Worker — no UI jank during analysis.',
@@ -42,8 +34,6 @@ const ENTRIES = [
   {
     version: '2.2.0',
     date: 'May 28, 2026',
-    tag: 'Improved',
-    tagColor: 'var(--color-clay-ochre)',
     title: 'Export pipeline overhaul',
     changes: [
       'Export recording moved server-side — export limits are now enforced by the API, not the client.',
@@ -54,8 +44,6 @@ const ENTRIES = [
   {
     version: '2.1.0',
     date: 'May 15, 2026',
-    tag: 'Fixed',
-    tagColor: 'var(--color-clay-lavender)',
     title: 'Auth and subscription stability',
     changes: [
       'Fixed race condition where Pro status could flash after sign-out.',
@@ -66,8 +54,6 @@ const ENTRIES = [
   {
     version: '2.0.0',
     date: 'April 30, 2026',
-    tag: 'Major',
-    tagColor: 'var(--color-clay-ink)',
     title: 'Rampcut 2.0 — the curve-first rewrite',
     changes: [
       'Complete rewrite with curve-based speed editing — no more keyframe stacks.',
@@ -80,148 +66,27 @@ const ENTRIES = [
 
 export function Changelog() {
   return (
-    <div className="clay-page">
-      <Seo
-        title="Changelog — Rampcut Update History & New Features"
-        description="Rampcut release notes: AI frame interpolation, beat sync, motion blur, 4K export, and editor improvements. See what's new in the browser-based speed ramp editor."
-        path="/changelog"
-      />
-      <ClayNav />
-
-      <section style={{ padding: '80px 24px 64px' }}>
-        <div style={{ maxWidth: 760, margin: '0 auto' }}>
-          <p
-            style={{
-              margin: '0 0 12px',
-              fontSize: 12,
-              fontWeight: 600,
-              textTransform: 'uppercase',
-              letterSpacing: '0.1em',
-              color: 'var(--color-clay-pink)',
-            }}
-          >
-            Changelog
-          </p>
-          <h1
-            className="clay-display"
-            style={{ margin: 0, fontSize: 'clamp(40px, 5vw, 56px)' }}
-          >
-            What's new
-          </h1>
-          <p className="clay-body" style={{ margin: '16px 0 0', fontSize: 16 }}>
-            Every update to Rampcut, newest first.
-          </p>
-        </div>
-      </section>
-
-      <section style={{ padding: '0 24px 96px' }}>
-        <div style={{ maxWidth: 760, margin: '0 auto' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-            {ENTRIES.map((entry, i) => (
-              <div
-                key={entry.version}
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: '120px 1fr',
-                  gap: 32,
-                  padding: '32px 0',
-                  borderBottom: i < ENTRIES.length - 1 ? '1px solid var(--color-clay-line)' : 'none',
-                }}
-              >
-                {/* Date column */}
-                <div>
-                  <div
-                    style={{
-                      fontSize: 13,
-                      fontWeight: 600,
-                      color: 'var(--color-clay-ink)',
-                    }}
-                  >
-                    {entry.version}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: 12,
-                      color: 'var(--color-clay-ink-muted)',
-                      marginTop: 4,
-                    }}
-                  >
-                    {entry.date}
-                  </div>
-                </div>
-
-                {/* Content column */}
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-                    <span
-                      style={{
-                        display: 'inline-block',
-                        padding: '3px 10px',
-                        borderRadius: 999,
-                        fontSize: 11,
-                        fontWeight: 600,
-                        color: entry.tagColor === 'var(--color-clay-ink)' ? 'var(--color-clay-canvas)' : 'var(--color-clay-ink)',
-                        backgroundColor: entry.tagColor,
-                      }}
-                    >
-                      {entry.tag}
-                    </span>
-                  </div>
-                  <h3
-                    style={{
-                      margin: '0 0 16px',
-                      fontSize: 18,
-                      fontWeight: 600,
-                      letterSpacing: '-0.02em',
-                      color: 'var(--color-clay-ink)',
-                    }}
-                  >
-                    {entry.title}
-                  </h3>
-                  <ul
-                    style={{
-                      margin: 0,
-                      padding: 0,
-                      listStyle: 'none',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 8,
-                    }}
-                  >
-                    {entry.changes.map((change) => (
-                      <li
-                        key={change}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'flex-start',
-                          gap: 10,
-                          fontSize: 14,
-                          lineHeight: 1.6,
-                          color: 'var(--color-clay-ink-soft)',
-                        }}
-                      >
-                        <span
-                          style={{
-                            width: 4,
-                            height: 4,
-                            borderRadius: '50%',
-                            background: 'var(--color-clay-ink-muted)',
-                            flexShrink: 0,
-                            marginTop: 8,
-                          }}
-                        />
-                        {change}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+    <SitePage
+      path="/changelog"
+      name="Changelog"
+      title="Rampcut Changelog: What Changed in Each Release"
+      description="Release notes for the Rampcut speed ramp editor, newest first, with the version number and date of every update."
+      h1="What's new in Rampcut"
+      intro="Every release, newest first."
+    >
+      <section style={{ padding: '0 24px 80px' }}>
+        <div className="site-text clay-body site-prose">
+          {ENTRIES.map((entry) => (
+            <article key={entry.version} className="clay-log-row">
+              <p>{entry.version}<br />{entry.date}</p>
+              <div>
+                <h2>{entry.title}</h2>
+                <ul>{entry.changes.map((change) => <li key={change}>{change}</li>)}</ul>
               </div>
-            ))}
-          </div>
+            </article>
+          ))}
         </div>
       </section>
-
-      <Footer />
-    </div>
+    </SitePage>
   );
 }

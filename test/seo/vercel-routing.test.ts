@@ -58,6 +58,7 @@ describe('vercel.json rewrite — known SPA routes vs. unknown paths', () => {
     '/privacy',
     '/terms',
     '/contact',
+    '/features',
     '/editor',
     '/upgrade/success',
     '/features/speed-ramp',

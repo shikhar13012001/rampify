@@ -7,7 +7,6 @@ try{
  console.log('Opening real editor');await page.goto((process.env.RAMPCUT_BASE_URL||'http://127.0.0.1:5175')+'/editor?rampcut_test=1',{waitUntil:'commit'});
  if(process.argv.includes('--emulator')){await page.waitForFunction(()=>typeof window.__rampcutTestSignIn==='function');await page.evaluate(email=>window.__rampcutTestSignIn(email,'Local-Test-Only-2026!'),'client-review-with-a-long-account-name.'+Date.now()+'@rampcut.local');await page.getByRole('button',{name:'Sign in with Google',exact:true}).waitFor({state:'hidden'});}
  await page.locator('input[type=file][accept*=".mp4"]').setInputFiles(resolve('test/fixtures/no-audio.mp4'));
- await page.getByRole('button',{name:'Dismiss keyboard shortcuts',exact:true}).click();
  await page.getByRole('button',{name:'Flat (1×)',exact:true}).click();
  await page.getByRole('textbox',{name:'Preset name',exact:true}).fill('Client repeat look');await page.getByRole('button',{name:'Save look',exact:true}).click();await page.getByLabel('Saved look',{exact:true}).selectOption({label:'Client repeat look'});
  console.log('Queueing variants');await page.getByRole('button',{name:'Queue format variants',exact:true}).click();await page.getByRole('heading',{name:'Batch export',exact:true}).waitFor();

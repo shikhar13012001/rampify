@@ -17,6 +17,7 @@ const EditorRoute = lazy(() => import('@/routes/EditorRoute'));
 import { Terms } from '@/pages/Terms';
 import { Contact } from '@/pages/Contact';
 import { UpgradeSuccess } from '@/pages/UpgradeSuccess';
+import { FeaturesIndex } from '@/pages/features/FeaturesIndex';
 import { SpeedRampFeature } from '@/pages/features/SpeedRamp';
 import { BeatSyncFeature } from '@/pages/features/BeatSync';
 import { AiSlowMotionFeature } from '@/pages/features/AiSlowMotion';
@@ -165,6 +166,7 @@ function App() {
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/terms" element={<Terms />} />
         <Route path="/contact" element={<Contact />} />
+        <Route path="/features" element={<FeaturesIndex />} />
         <Route path="/features/speed-ramp" element={<SpeedRampFeature />} />
         <Route path="/features/beat-sync" element={<BeatSyncFeature />} />
         <Route path="/features/ai-slow-motion" element={<AiSlowMotionFeature />} />

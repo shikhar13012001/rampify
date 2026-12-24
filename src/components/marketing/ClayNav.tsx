@@ -1,165 +1,65 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Logo } from '@/components/Logo';
 
-interface ClayNavProps {
-  ctaLabel?: string;
-}
-
 const NAV_LINKS = [
-  { label: 'Features', to: '/#features' },
+  { label: 'Features', to: '/features' },
+  { label: 'Curves', to: '/curves' },
   { label: 'Pricing', to: '/pricing' },
-  { label: 'Changelog', to: '/changelog' },
   { label: 'Docs', to: '/docs' },
 ];
 
-export function ClayNav({ ctaLabel = 'Open editor' }: ClayNavProps) {
+export function ClayNav({ ctaLabel = 'Open editor' }: { ctaLabel?: string }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { pathname } = useLocation();
+
+  const links = NAV_LINKS.map(({ label, to }) => (
+    <Link
+      key={to}
+      to={to}
+      className="site-nav-link"
+      aria-current={pathname === to ? 'page' : pathname.startsWith(`${to}/`) ? 'true' : undefined}
+      onClick={() => setMenuOpen(false)}
+    >
+      {label}
+    </Link>
+  ));
 
   return (
     <nav
+      aria-label="Primary"
       style={{
         position: 'sticky',
         top: 0,
         zIndex: 100,
-        backgroundColor: 'rgba(255, 250, 240, 0.92)',
-        backdropFilter: 'blur(12px)',
-        WebkitBackdropFilter: 'blur(12px)',
+        backgroundColor: 'rgba(255, 250, 240, 0.96)',
         borderBottom: '1px solid var(--color-clay-line)',
       }}
     >
-      <div
-        style={{
-          maxWidth: 1200,
-          margin: '0 auto',
-          padding: '0 24px',
-          height: 64,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        {/* Logo */}
-        <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}>
+      <div style={{ maxWidth: 1168, margin: '0 auto', padding: '0 20px', height: 64, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Link to="/" aria-label="Rampcut home" style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, textDecoration: 'none' }}>
           <Logo size={24} />
-          <span className="clay-display" style={{ fontSize: 17, fontWeight: 600 }}>
-            rampcut
-          </span>
+          <span className="clay-display" style={{ fontSize: 17, fontWeight: 600 }}>rampcut</span>
         </Link>
 
-        {/* Center links — hidden on mobile via CSS */}
-        <div className="clay-nav-links" style={{ display: 'flex', alignItems: 'center', gap: 28 }}>
-          {NAV_LINKS.map((link) => (
-            <a
-              key={link.label}
-              href={link.to}
-              style={{
-                textDecoration: 'none',
-                fontSize: 13,
-                fontWeight: 500,
-                color: 'var(--color-clay-ink-soft)',
-                transition: 'color 0.15s',
-              }}
-              onMouseEnter={(e) => ((e.currentTarget as HTMLAnchorElement).style.color = 'var(--color-clay-ink)')}
-              onMouseLeave={(e) => ((e.currentTarget as HTMLAnchorElement).style.color = 'var(--color-clay-ink-soft)')}
-            >
-              {link.label}
-            </a>
-          ))}
-        </div>
+        <div className="site-nav-links">{links}</div>
 
-        {/* Right side: CTA + hamburger */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <Link
-            to="/editor"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '8px 18px',
-              borderRadius: 999,
-              backgroundColor: 'var(--color-clay-ink)',
-              color: 'var(--color-clay-canvas)',
-              textDecoration: 'none',
-              fontSize: 13,
-              fontWeight: 600,
-              transition: 'transform 0.15s',
-            }}
-            onMouseEnter={(e) => { (e.currentTarget as HTMLAnchorElement).style.transform = 'translateY(-1px)'; }}
-            onMouseLeave={(e) => { (e.currentTarget as HTMLAnchorElement).style.transform = 'translateY(0)'; }}
-          >
-            {ctaLabel}
-          </Link>
-
-          {/* Hamburger — shown only on mobile via CSS */}
+          <Link to="/editor" className="site-btn is-small">{ctaLabel}</Link>
           <button
             type="button"
+            className="site-nav-menu"
             aria-label={menuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={menuOpen}
-            className="clay-nav-hamburger"
-            onClick={() => setMenuOpen((v) => !v)}
-            style={{
-              display: 'none', // overridden to flex on mobile via CSS
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: 36,
-              height: 36,
-              borderRadius: 8,
-              border: '1px solid var(--color-clay-line)',
-              background: 'transparent',
-              cursor: 'pointer',
-              flexShrink: 0,
-            }}
+            onClick={() => setMenuOpen((open) => !open)}
           >
-            {menuOpen ? (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-clay-ink)" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            ) : (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-clay-ink)" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
-                <line x1="3" y1="7" x2="21" y2="7" />
-                <line x1="3" y1="12" x2="21" y2="12" />
-                <line x1="3" y1="17" x2="21" y2="17" />
-              </svg>
-            )}
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+              <path d={menuOpen ? 'M18 6L6 18M6 6l12 12' : 'M3 7h18M3 12h18M3 17h18'} />
+            </svg>
           </button>
         </div>
       </div>
-
-      {/* Mobile drawer */}
-      {menuOpen && (
-        <div
-          className="clay-nav-drawer"
-          style={{
-            display: 'none', // CSS shows this on mobile
-            flexDirection: 'column',
-            padding: '8px 24px 20px',
-            borderTop: '1px solid var(--color-clay-line)',
-            backgroundColor: 'rgba(255, 250, 240, 0.97)',
-            gap: 2,
-          }}
-        >
-          {NAV_LINKS.map((link) => (
-            <a
-              key={link.label}
-              href={link.to}
-              onClick={() => setMenuOpen(false)}
-              style={{
-                textDecoration: 'none',
-                fontSize: 15,
-                fontWeight: 500,
-                color: 'var(--color-clay-ink-soft)',
-                padding: '12px 0',
-                borderBottom: '1px solid var(--color-clay-line)',
-                display: 'block',
-              }}
-            >
-              {link.label}
-            </a>
-          ))}
-        </div>
-      )}
+      {menuOpen && <div className="site-nav-drawer">{links}</div>}
     </nav>
   );
 }

@@ -186,3 +186,21 @@ it('keeps color, crop, blur and audio controls with their clip when switching',(
  expect(useEditorStore.getState().colorSettings.preset).toBe('warm');expect(useEditorStore.getState().audioSettings.preservePitch).toBe(false);
  s.setActiveClip(second);expect(useEditorStore.getState().colorSettings.preset).toBe('cool');
 });
+
+describe('editorStore — undo during a curve drag', () => {
+  const curve = (speed: number) => ({ type: 'linear' as const, points: [{ time: 0, speed: 1 }, { time: 0.5, speed }, { time: 1, speed: 1 }] });
+  beforeEach(() => {
+    useEditorStore.getState().setProject({ file: fakeFile('a.mp4'), segments: [{ id: 's', startTime: 0, endTime: 10, curve: curve(1) }] });
+  });
+
+  it('records one undo step for a whole drag, so undo returns to where the drag began', () => {
+    const { updateSegmentCurve } = useEditorStore.getState();
+    updateSegmentCurve('s', curve(2)); // an earlier, separate edit
+    for (let i = 0; i < 40; i++) updateSegmentCurve('s', curve(2 + i / 100), i > 0);
+    expect(useEditorStore.getState().history).toHaveLength(2);
+    useEditorStore.getState().undo();
+    expect(useEditorStore.getState().project!.segments[0].curve).toEqual(curve(2));
+    useEditorStore.getState().undo();
+    expect(useEditorStore.getState().project!.segments[0].curve).toEqual(curve(1));
+  });
+});

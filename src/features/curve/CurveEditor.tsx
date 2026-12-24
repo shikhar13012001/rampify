@@ -5,7 +5,7 @@ import { useCurveEditor, PAD_L, PAD_R } from './useCurveEditor';
 
 interface CurveEditorProps {
   curve: SpeedCurve;
-  onChange: (curve: SpeedCurve) => void;
+  onChange: (curve: SpeedCurve, continuing?: boolean) => void;
   height?: number;
   minSpeed?: number;
   maxSpeed?: number;
@@ -20,10 +20,6 @@ interface CurveEditorProps {
   segmentEndTime?: number;
   /** Absolute playback time (seconds) from the store. */
   playheadTime?: number;
-  /** Reports the playhead's current viewport x-position (or null when the
-   *  playhead isn't inside this segment) so a parent layout can draw a
-   *  connector line from the video preview down into the curve editor. */
-  onScrubberX?: (x: number | null) => void;
 }
 
 function formatSecondsShort(seconds: number): string {
@@ -46,7 +42,6 @@ export function CurveEditor({
   segmentStartTime = 0,
   segmentEndTime = 0,
   playheadTime = 0,
-  onScrubberX,
 }: CurveEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef    = useRef<HTMLCanvasElement | null>(null);
@@ -68,24 +63,12 @@ export function CurveEditor({
     return (playheadTime - segmentStartTime) / segmentDuration;
   }, [playheadTime, segmentStartTime, segmentEndTime, segmentDuration]);
 
-  const handlers = useCurveEditor(canvasRef, { curve, width, height, onChange, minSpeed, maxSpeed, playheadNorm });
-
-  // Report the scrubber's viewport x-position so EditorRoute can draw a
-  // connector line from the video preview through to this point.
-  useEffect(() => {
-    if (!onScrubberX) return;
-    const el = containerRef.current;
-    if (!el || playheadNorm === null) {
-      onScrubberX(null);
-      return;
-    }
-    const plotW = width - PAD_L - PAD_R;
-    const rect = el.getBoundingClientRect();
-    onScrubberX(rect.left + PAD_L + playheadNorm * plotW);
-  }, [onScrubberX, playheadNorm, width]);
-
-  // Clear the reported scrubber position on unmount (e.g. segment deselected).
-  useEffect(() => () => onScrubberX?.(null), [onScrubberX]);
+  // Widen the graph when the curve goes past the chosen range (Whip Pan peaks
+  // above 4×), so no point is ever drawn off the edge.
+  const speeds = curve.points.map((p) => p.speed);
+  const viewMin = Math.min(minSpeed, ...speeds);
+  const viewMax = Math.max(maxSpeed, ...speeds);
+  const { canvasHandlers, activePoint } = useCurveEditor(canvasRef, { curve, width, height, onChange, minSpeed: viewMin, maxSpeed: viewMax, playheadNorm });
 
   // Find time ranges where the curve speed is below 0.5×.
   const slowRegions = useMemo<[number, number][]>(() => {
@@ -122,7 +105,6 @@ export function CurveEditor({
     }));
   }, [curve, segmentDuration, plotW]);
 
-  const activePoint = handlers.activePoint;
   const tooltipTimeSec = activePoint && segmentDuration > 0 ? activePoint.time * segmentDuration : null;
 
   return (
@@ -131,12 +113,10 @@ export function CurveEditor({
       <div style={{ position: 'relative' }}>
         <canvas
           ref={canvasRef}
-          style={{ display: 'block', width: '100%', height, borderRadius: 5, cursor: 'crosshair' }}
-          onMouseDown={handlers.onMouseDown}
-          onMouseMove={handlers.onMouseMove}
-          onMouseUp={handlers.onMouseUp}
-          onContextMenu={handlers.onContextMenu}
-          onMouseLeave={handlers.onMouseLeave}
+          role="img"
+          aria-label={`Speed curve with ${curve.points.length} points, ${+Math.min(...speeds).toFixed(2)}× to ${+Math.max(...speeds).toFixed(2)}×`}
+          style={{ display: 'block', width: '100%', height, borderRadius: 5, cursor: 'crosshair', touchAction: 'none' }}
+          {...canvasHandlers}
         />
 
         {/* Slow-region dashed overlay */}
@@ -156,7 +136,6 @@ export function CurveEditor({
               return (
                 <div
                   key={i}
-                  title="Enable frame interpolation for smooth slow motion (Pro)"
                   style={{
                     position: 'absolute',
                     top: 4,
@@ -166,8 +145,6 @@ export function CurveEditor({
                     border: '1px dashed rgba(28, 228, 184, 0.45)',
                     borderRadius: 4,
                     background: 'rgba(28, 228, 184, 0.04)',
-                    pointerEvents: 'auto',
-                    cursor: 'default',
                   }}
                 />
               );
@@ -200,34 +177,6 @@ export function CurveEditor({
           </div>
         )}
 
-        {/* Y-axis speed range controls — replace the sidebar sliders, pinned to
-            the top (max) and bottom (min) of the plotted speed range. */}
-        {(onMaxSpeedChange || onMinSpeedChange) && (
-          <>
-            {onMaxSpeedChange && (
-              <SpeedStepper
-                value={maxSpeed}
-                min={1}
-                max={10}
-                step={0.1}
-                onChange={onMaxSpeedChange}
-                style={{ position: 'absolute', left: 2, top: 2 }}
-                title="Max speed"
-              />
-            )}
-            {onMinSpeedChange && (
-              <SpeedStepper
-                value={minSpeed}
-                min={0.1}
-                max={1}
-                step={0.1}
-                onChange={onMinSpeedChange}
-                style={{ position: 'absolute', left: 2, bottom: 2 }}
-                title="Min speed"
-              />
-            )}
-          </>
-        )}
       </div>
 
       {/* Dual time axis — Input (uniform) vs Output (stretched/compressed by the curve) */}
@@ -241,9 +190,9 @@ export function CurveEditor({
                 left: tick.x,
                 transform: i === 0 ? 'none' : i === axisTicks.length - 1 ? 'translateX(-100%)' : 'translateX(-50%)',
                 top: 0,
-                fontSize: 9,
+                fontSize: 10,
                 fontFamily: 'var(--font-mono)',
-                color: '#8a8a8a',
+                color: 'var(--color-text-subtle)',
               }}
             >
               {formatSecondsShort(tick.inputSec)}
@@ -257,135 +206,67 @@ export function CurveEditor({
                 left: tick.x,
                 transform: i === 0 ? 'none' : i === axisTicks.length - 1 ? 'translateX(-100%)' : 'translateX(-50%)',
                 top: 13,
-                fontSize: 9,
+                fontSize: 10,
                 fontFamily: 'var(--font-mono)',
-                color: '#2d8d8d',
+                color: 'var(--color-clay-teal-bright)',
               }}
             >
               {formatSecondsShort(tick.outputSec)}
             </span>
           ))}
-          <span style={{ position: 'absolute', right: 0, top: 0, fontSize: 8, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#b8b8a8' }}>
-            in
+          <span style={{ position: 'absolute', left: 0, top: 0, fontSize: 10, color: 'var(--color-text-subtle)' }}>
+            Clip
           </span>
-          <span style={{ position: 'absolute', right: 0, top: 13, fontSize: 8, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#2d8d8d' }}>
-            out
+          <span style={{ position: 'absolute', left: 0, top: 13, fontSize: 10, color: 'var(--color-clay-teal-bright)' }}>
+            Result
           </span>
         </div>
       )}
 
-      {/* Hint text */}
-      {slowRegions.length > 0 && showSlowMotionHint ? (
-        <p style={{
-          fontSize: 10,
-          color: 'rgba(28, 228, 184, 0.7)',
-          margin: '4px 0 0',
-          textAlign: 'center',
-          fontFamily: 'var(--font-mono)',
-          lineHeight: 1.3,
-        }}>
-          Enable frame interpolation for smooth slow motion (Pro)
+      <div className="curve-footer">
+        <p>
+          Click to add a point, drag to move it, double-click to remove it.
+          {slowRegions.length > 0 && ' Shaded parts run below 0.5×: AI frame interpolation (Pro) smooths them.'}
         </p>
-      ) : (
-        <p style={{
-          fontSize: 10, color: '#444', margin: '4px 0 0', textAlign: 'center',
-          fontFamily: 'var(--font-mono)',
-        }}>
-          click to add · drag to move · right-click to delete
-        </p>
-      )}
+        {onMaxSpeedChange && onMinSpeedChange && (
+          <div className="curve-range">
+            <SpeedStepper value={viewMax} min={Math.max(1, ...speeds)} max={10} onChange={onMaxSpeedChange} label="Graph max" />
+            <SpeedStepper value={viewMin} min={0.1} max={Math.min(1, ...speeds)} onChange={onMinSpeedChange} label="Graph min" />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
-// ─── Y-axis speed stepper ───────────────────────────────────────────────────
+// ─── Graph range stepper ────────────────────────────────────────────────────
 
-function SpeedStepper({
-  value,
-  min,
-  max,
-  step,
-  onChange,
-  style,
-  title,
-}: {
+function SpeedStepper({ value, min, max, onChange, label }: {
   value: number;
   min: number;
   max: number;
-  step: number;
   onChange: (value: number) => void;
-  style: React.CSSProperties;
-  title: string;
+  label: string;
 }) {
-  const clamp = (v: number) => Math.max(min, Math.min(max, Math.round(v * 10) / 10));
+  const set = (v: number) => onChange(Math.max(min, Math.min(max, Math.round(v * 10) / 10)));
 
   return (
-    <div
-      title={title}
-      style={{
-        ...style,
-        display: 'flex',
-        alignItems: 'center',
-        gap: 2,
-        background: 'rgba(10,10,10,0.85)',
-        borderRadius: 5,
-        padding: '2px 3px',
-        zIndex: 4,
-      }}
-    >
-      <button
-        type="button"
-        onClick={() => onChange(clamp(value - step))}
-        style={stepperBtnStyle}
-        aria-label={`Decrease ${title.toLowerCase()}`}
-      >
-        −
-      </button>
+    <div className="curve-stepper" role="group" aria-label={label}>
+      <span aria-hidden="true">{label}</span>
+      <button type="button" onClick={() => set(value - 0.1)} disabled={value <= min} aria-label={`Lower ${label.toLowerCase()}`}>−</button>
       <input
         type="number"
         value={Number(value.toFixed(1))}
         min={min}
         max={max}
-        step={step}
+        step={0.1}
+        aria-label={label}
         onChange={(e) => {
           const n = Number(e.target.value);
-          if (Number.isFinite(n)) onChange(clamp(n));
-        }}
-        style={{
-          width: 28,
-          background: 'transparent',
-          border: 'none',
-          color: '#fffaf0',
-          fontFamily: 'var(--font-mono)',
-          fontSize: 9,
-          fontWeight: 700,
-          textAlign: 'center',
-          outline: 'none',
+          if (Number.isFinite(n)) set(n);
         }}
       />
-      <button
-        type="button"
-        onClick={() => onChange(clamp(value + step))}
-        style={stepperBtnStyle}
-        aria-label={`Increase ${title.toLowerCase()}`}
-      >
-        +
-      </button>
+      <button type="button" onClick={() => set(value + 0.1)} disabled={value >= max} aria-label={`Raise ${label.toLowerCase()}`}>+</button>
     </div>
   );
 }
-
-const stepperBtnStyle: React.CSSProperties = {
-  width: 13,
-  height: 13,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  border: 'none',
-  background: 'transparent',
-  color: '#b8a4ed',
-  fontSize: 11,
-  lineHeight: 1,
-  cursor: 'pointer',
-  padding: 0,
-};

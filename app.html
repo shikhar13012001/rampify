@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- Empty shell for /editor and /upgrade/success (see vercel.json). Those
+         routes are app screens, not search pages, and must not start from the
+         prerendered home page in index.html. -->
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rampcut editor</title>
+    <meta name="robots" content="noindex" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#fffaf0" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+    <script src="https://accounts.google.com/gsi/client" async onerror="window.__gisLoadFailed = true"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>Rampcut needs JavaScript to edit video. Turn it on and reload this page.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

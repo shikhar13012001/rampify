@@ -1,58 +1,67 @@
 /**
- * Verifies the homepage demo-clip asset itself (public/demo/sample-clip.mp4)
- * — the file DropZone.tsx's loadDemoClip() fetches when a visitor clicks
- * "Try a demo clip". Regenerate via scripts/generate-demo-clip.sh.
- *
- * What this does NOT verify (same honesty standard as the rest of this
- * validation sprint): that clicking the CTA in a real browser actually
- * loads it, previews correctly, or exports successfully — see
- * docs/validation/HOMEPAGE.md's manual checklist for that.
+ * The action clips in src/content/demoClips.ts against the files themselves.
+ * Rebuild the files with scripts/build-demo-clips.sh.
  */
-import { describe, it, expect } from 'vitest';
+import { execFileSync } from 'child_process';
 import { existsSync, statSync } from 'fs';
 import { join } from 'path';
-import { execSync } from 'child_process';
+import { describe, expect, it } from 'vitest';
+import { DEMO_CLIPS, findDemoClip } from '../../src/content/demoClips';
+import { CURVES } from '../../src/content/curves.mjs';
+import { interpolateSpeed, MAX_SPEED, MIN_SPEED } from '../../src/lib/curveMath';
 
-const assetPath = join(__dirname, '..', '..', 'public', 'demo', 'sample-clip.mp4');
+const publicFile = (path: string) => join(__dirname, '..', '..', 'public', path);
 
-describe('homepage demo clip asset', () => {
-  it('exists at the path DropZone.tsx fetches (/demo/sample-clip.mp4)', () => {
-    expect(existsSync(assetPath)).toBe(true);
+describe.each(DEMO_CLIPS)('demo clip: $id', (clip) => {
+  it('has a video and a poster small enough to load on a click', () => {
+    expect(statSync(publicFile(clip.src)).size).toBeLessThan(1024 * 1024);
+    expect(statSync(publicFile(clip.poster)).size).toBeLessThan(60 * 1024);
   });
 
-  it('is small enough to fetch on a CTA click without a noticeable delay', () => {
-    const { size } = statSync(assetPath);
-    expect(size).toBeGreaterThan(0);
-    // Generous upper bound — this is a 6s procedural clip, not raw footage;
-    // it should stay well under 2MB. A regression here (e.g. someone
-    // swapping in a much larger file) would work against this task's
-    // "lightweight first-use path" requirement.
-    expect(size).toBeLessThan(2 * 1024 * 1024);
+  it('has the length, frame rate and size the page says', () => {
+    const args = ['-v', 'error', '-show_entries', 'stream=codec_type,width,height,r_frame_rate:format=duration', '-of', 'json', publicFile(clip.src)];
+    const info = JSON.parse(execFileSync('ffprobe', args, { encoding: 'utf-8' }));
+    const video = info.streams.find((s: { codec_type: string }) => s.codec_type === 'video');
+    const [num, den] = video.r_frame_rate.split('/').map(Number);
+    expect(Number(info.format.duration)).toBeCloseTo(clip.duration, 1);
+    expect(num / den).toBeCloseTo(clip.fps, 0);
+    expect(video.width / video.height).toBeCloseTo(16 / 9, 1);
   });
 
-  it('is a valid, short, playable video file (via system ffprobe, if available)', () => {
-    let ffprobeOutput: string;
-    try {
-      ffprobeOutput = execSync(
-        `ffprobe -v error -show_entries format=duration:stream=codec_type,width,height -of default=noprint_wrappers=1 "${assetPath}"`,
-        { encoding: 'utf-8' },
-      );
-    } catch (err) {
-      // No system ffprobe on PATH in this environment — don't fail the
-      // suite over a tool this repo doesn't itself depend on at runtime;
-      // the existence/size checks above still ran for real.
-      console.warn('[demo-clip.test] ffprobe unavailable, skipping deep validation:', err);
-      return;
-    }
-    expect(ffprobeOutput).toContain('codec_type=video');
-    expect(ffprobeOutput).toMatch(/width=\d+/);
-    expect(ffprobeOutput).toMatch(/height=\d+/);
-    const durationMatch = ffprobeOutput.match(/duration=([\d.]+)/);
-    expect(durationMatch).not.toBeNull();
-    if (durationMatch) {
-      const duration = parseFloat(durationMatch[1]);
-      expect(duration).toBeGreaterThan(0);
-      expect(duration).toBeLessThan(15); // short — this is a "try it" sample, not a full demo reel
-    }
+  it('starts and ends at real time and slows down in between', () => {
+    const speeds = clip.curve.points.map((p) => p.speed);
+    expect([speeds[0], speeds.at(-1)]).toEqual([1, 1]);
+    expect(Math.min(...speeds)).toBeLessThanOrEqual(0.4);
   });
+
+  it('is smooth and never runs slower or much faster than its points say', () => {
+    const labelled = Math.min(...clip.curve.points.map((p) => p.speed));
+    const played = Array.from({ length: 1001 }, (_, i) => interpolateSpeed(clip.curve, i / 1000));
+    expect(clip.curve.type).toBe('bezier');
+    expect(Math.min(...played)).toBeGreaterThanOrEqual(labelled - 0.001);
+    expect(Math.max(...played)).toBeLessThan(1.07);
+    // At least 24 filmed frames a second at the slowest moment.
+    expect(clip.fps * Math.min(...played)).toBeGreaterThanOrEqual(23.9);
+  });
+});
+
+it('opens the first clip for ?demo=1 and unknown names', () => {
+  expect(findDemoClip('1')).toBe(DEMO_CLIPS[0]);
+  expect(findDemoClip('nope')).toBe(DEMO_CLIPS[0]);
+  expect(findDemoClip('dunk').id).toBe('dunk');
+});
+
+it('gives every preset a real clip, valid points and existing related presets', () => {
+  const slugs = CURVES.map((c) => c.slug);
+  for (const curve of CURVES) {
+    expect(DEMO_CLIPS.map((c) => c.id), curve.slug).toContain(curve.clip);
+    expect(existsSync(publicFile(findDemoClip(curve.clip).src))).toBe(true);
+    for (const slug of curve.related) expect(slugs, curve.slug).toContain(slug);
+    expect([curve.points[0].time, curve.points.at(-1)!.time], curve.slug).toEqual([0, 1]);
+    curve.points.forEach((p, i) => {
+      if (i) expect(p.time, curve.slug).toBeGreaterThan(curve.points[i - 1].time);
+      expect(p.speed, curve.slug).toBeGreaterThanOrEqual(MIN_SPEED);
+      expect(p.speed, curve.slug).toBeLessThanOrEqual(MAX_SPEED);
+    });
+  }
 });

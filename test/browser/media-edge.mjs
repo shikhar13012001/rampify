@@ -252,7 +252,7 @@ try {
     await page.getByRole('button', { name: 'Try again', exact: true }).click();
     const since2 = Date.now() - 1000;
     const out = await exportAndSave(page, 'after-failure.out.mp4');
-    const info = validateOutput(out, { expectedSeconds: Number(probe(resolve('public/demo/sample-clip.mp4')).format.duration), expectAudio: true, tolerance: 0.6, source: resolve('public/demo/sample-clip.mp4') });
+    const info = validateOutput(out, { expectedSeconds: Number(probe(resolve('public/demo/punch.mp4')).format.duration), expectAudio: false, tolerance: 0.6, source: resolve('public/demo/punch.mp4') });
     const retryId = await newestExportId(since2);
     assert.notEqual(retryId, failedId);
     const retryEvents = await waitForEvents(retryId, (e) => e.some((x) => x.name === 'export_render_completed'), 'retry completion');

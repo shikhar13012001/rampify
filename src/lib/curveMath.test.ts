@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  averageSpeed,
   interpolateSpeed,
   curveToFFmpegFilter,
   remapTime,
@@ -167,6 +168,20 @@ describe('getSpeedAtTime', () => {
 
   it('duration 0 → 1 (safe default)', () => {
     expect(getSpeedAtTime(flat, 0, 0)).toBe(1);
+  });
+});
+
+// ─── averageSpeed ─────────────────────────────────────────────────────────────
+
+describe('averageSpeed', () => {
+  it('matches a constant speed', () => {
+    expect(averageSpeed(flat)).toBeCloseTo(1, 6);
+    expect(averageSpeed(half)).toBeCloseTo(0.5, 6);
+  });
+
+  it('is clip length over result length, not the mean of the points', () => {
+    // 1→2 linear: result length is ln 2, so the average is 1/ln 2 = 1.443 (mean of points: 1.5).
+    expect(averageSpeed({ type: 'linear', points: [{ time: 0, speed: 1 }, { time: 1, speed: 2 }] })).toBeCloseTo(1 / Math.log(2), 4);
   });
 });
 

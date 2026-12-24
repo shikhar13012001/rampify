@@ -1,200 +1,104 @@
-import type { ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
+import { BrowserNotice } from '@/components/marketing/BrowserNotice';
 import { ClayNav } from '@/components/marketing/ClayNav';
+import { FeatureSection } from '@/components/marketing/FeaturePageLayout';
 import { Footer } from '@/components/marketing/Footer';
-import { Seo, SITE_URL } from '@/components/Seo';
-import { findCurve, curveSvg, curveTableRows, curveRange } from '@/content/curves.mjs';
+import { RampPreview } from '@/components/marketing/RampPreview';
+import { Breadcrumbs, ButtonLink } from '@/components/marketing/SiteLink';
+import { Seo } from '@/components/Seo';
+import { findCurve } from '@/content/curves.mjs';
+import { breadcrumbLd, faqLd } from '@/content/schema';
 
-/**
- * /curves/:slug — one Curve Library detail page. The hydrated counterpart to
- * scripts/prerender-seo.mjs's curveDetailBody(); both read the same
- * src/content/curves.mjs entry so a crawler's raw HTML and this component's
- * DOM never disagree. See src/lib/curveLink.ts for the "Use this curve"
- * deep link (`?p=<presetId>`) below.
- */
+/** /curves/:slug. One preset: watch it, copy its points, open it in the editor. */
 export function CurvePage() {
   const { slug } = useParams<{ slug: string }>();
   const curve = slug ? findCurve(slug) : null;
-
   if (!curve) return <Navigate to="/curves" replace />;
 
-  const range = curveRange(curve);
-  const rows = curveTableRows(curve);
-
-  const breadcrumbLd = {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
-      { '@type': 'ListItem', position: 2, name: 'Curve Library', item: `${SITE_URL}/curves` },
-      { '@type': 'ListItem', position: 3, name: curve.name, item: `${SITE_URL}/curves/${curve.slug}` },
-    ],
-  };
-  const faqLd = {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: curve.faq.map((f) => ({
-      '@type': 'Question',
-      name: f.q,
-      acceptedAnswer: { '@type': 'Answer', text: f.a },
-    })),
-  };
+  const path = `/curves/${curve.slug}`;
+  const crumbs = [{ name: 'Curves', path: '/curves' }, { name: curve.name, path }];
+  const answers = curve.answers ?? [];
 
   return (
     <div className="clay-page">
-      <Seo
-        title={`${curve.name} Speed Curve — Free Preset | Rampcut`}
-        description={`${curve.tagline} A free built-in preset in Rampcut's browser-based speed ramp editor — no installs, no uploads.`}
-        path={`/curves/${curve.slug}`}
-        jsonLd={[breadcrumbLd, faqLd]}
-      />
-      <ClayNav ctaLabel="Open editor" />
-
-      <section style={{ padding: '80px 24px 24px' }}>
-        <div style={{ maxWidth: 760, margin: '0 auto' }}>
-          <nav style={{ fontSize: 12, color: 'var(--color-clay-ink-muted)', marginBottom: 16 }}>
-            <Link to="/" style={{ color: 'inherit', textDecoration: 'none' }}>Home</Link>
-            {' / '}
-            <Link to="/curves" style={{ color: 'inherit', textDecoration: 'none' }}>Curve Library</Link>
-            {' / '}
-            <span style={{ color: 'var(--color-clay-ink-soft)' }}>{curve.name}</span>
-          </nav>
-          <h1 className="clay-display" style={{ margin: 0, fontSize: 'clamp(32px, 5vw, 46px)' }}>
-            {curve.name}
-          </h1>
-          <p className="clay-body" style={{ margin: '14px 0 0', fontSize: 17, maxWidth: 620 }}>
-            {curve.tagline}
-          </p>
-
-          <div
-            style={{
-              margin: '24px 0 8px',
-              padding: 16,
-              borderRadius: 14,
-              border: '1px solid var(--color-clay-line)',
-              background: 'var(--color-clay-card)',
-            }}
-            aria-hidden="true"
-            // curveSvg() is our own
-            // pure generator (src/content/curves.mjs), not user input.
-            dangerouslySetInnerHTML={{ __html: curveSvg(curve, { width: 680, height: 200 }) }}
-          />
-          <p style={{ margin: '0 0 8px', fontSize: 13, color: 'var(--color-clay-ink-muted)' }}>
-            Speed range: {range.min}&times;–{range.max}&times; · {curve.type} interpolation ·{' '}
-            {curve.points.length} control points
-          </p>
-
-          <Link
-            to={`/editor?p=${encodeURIComponent(curve.presetId)}`}
-            className="clay-lift"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              marginTop: 12,
-              padding: '11px 20px',
-              borderRadius: 10,
-              background: '#0a0a0a',
-              color: '#fffaf0',
-              textDecoration: 'none',
-              fontSize: 13,
-              fontWeight: 600,
-            }}
-          >
-            Use this curve in the editor
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <line x1="5" y1="12" x2="19" y2="12" />
-              <polyline points="12 5 19 12 12 19" />
-            </svg>
-          </Link>
-          <p style={{ margin: '8px 0 0', fontSize: 11, color: 'var(--color-clay-ink-muted)' }}>
-            Opens the editor with this exact curve ready to apply to whatever clip you drop next.
-          </p>
-        </div>
-      </section>
-
-      <section style={{ padding: '0 24px 96px' }}>
-        <div style={{ maxWidth: 760, margin: '0 auto' }}>
-          <Section heading="Best for">
-            <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.8 }}>
-              {curve.bestFor.map((b) => (
-                <li key={b}>{b}</li>
-              ))}
-            </ul>
-          </Section>
-
-          <Section heading="Shape">
-            <p style={{ margin: 0 }}>{curve.shape}</p>
-          </Section>
-
-          <Section heading="Why it works">
-            <p style={{ margin: 0 }}>{curve.why}</p>
-          </Section>
-
-          <Section heading="How to shoot for it">
-            <p style={{ margin: 0 }}>{curve.shoot}</p>
-          </Section>
-
-          <Section heading="Control points">
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, fontFamily: 'var(--font-mono)' }}>
-                <thead>
-                  <tr>
-                    <th style={{ textAlign: 'left', padding: '6px 8px', borderBottom: '1px solid var(--color-clay-line)' }}>At</th>
-                    <th style={{ textAlign: 'left', padding: '6px 8px', borderBottom: '1px solid var(--color-clay-line)' }}>Speed</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r, i) => (
-                    <tr key={i}>
-                      <td style={{ padding: '6px 8px', borderBottom: '1px solid var(--color-clay-line)' }}>{r.at}</td>
-                      <td style={{ padding: '6px 8px', borderBottom: '1px solid var(--color-clay-line)' }}>{r.speed}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+      <Seo title={curve.title} description={curve.description} path={path} jsonLd={[breadcrumbLd(crumbs), faqLd([...answers, ...curve.faq])]} />
+      <ClayNav />
+      <main>
+        <section className="site-hero">
+          <div>
+            <Breadcrumbs items={crumbs} />
+            <h1 className="clay-display">{curve.h1}</h1>
+            <p className="clay-body site-lead">{curve.tagline}</p>
+            <div className="site-actions">
+              <ButtonLink to={`/editor?demo=${curve.clip}&p=${curve.presetId}`}>Try it on this clip</ButtonLink>
+              <ButtonLink to={`/editor?p=${curve.presetId}`} secondary>Use my own clip</ButtonLink>
             </div>
-          </Section>
+            <BrowserNotice />
+            <p className="site-note">Free preset. Your first export needs no account.</p>
+          </div>
+          <RampPreview key={curve.slug} clipId={curve.clip} preset={{ name: curve.name, curve }} priority />
+        </section>
 
-          <Section heading="Tips">
-            <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.8 }}>
-              {curve.tips.map((t) => (
-                <li key={t}>{t}</li>
-              ))}
-            </ul>
-          </Section>
-
-          <Section heading="FAQ">
-            {curve.faq.map((f) => (
-              <div key={f.q} style={{ marginBottom: 14 }}>
-                <p style={{ margin: '0 0 4px', fontWeight: 600, color: 'var(--color-clay-ink)' }}>{f.q}</p>
-                <p style={{ margin: 0 }}>{f.a}</p>
-              </div>
+        <section style={{ padding: '16px 24px 80px' }}>
+          <div className="site-text clay-body site-prose">
+            {answers.map(({ q, a }) => (
+              <FeatureSection key={q} heading={q}><p>{a}</p></FeatureSection>
             ))}
-          </Section>
 
-          <p style={{ margin: '32px 0 0', fontSize: 13 }}>
-            <Link to="/curves" style={{ color: 'var(--color-clay-teal-bright)' }}>
-              ← Back to the Curve Library
-            </Link>
-          </p>
-        </div>
-      </section>
+            {curve.steps && (
+              <FeatureSection heading={curve.steps.heading}>
+                <ol>{curve.steps.items.map((step) => <li key={step}>{step}</li>)}</ol>
+              </FeatureSection>
+            )}
 
+            <FeatureSection heading="The curve, point by point">
+              <p>{curve.shape}</p>
+              <div className="site-scroll">
+                <table className="site-table">
+                  <caption>{curve.points.length} points, {curve.type} curve</caption>
+                  <thead><tr><th scope="col">Position in the clip</th><th scope="col">Speed</th></tr></thead>
+                  <tbody>
+                    {curve.points.map((p) => (
+                      <tr key={p.time}><td>{Math.round(p.time * 100)}%</td><td>{p.speed}×</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </FeatureSection>
+
+            <FeatureSection heading="Good for">
+              <ul>{curve.bestFor.map((b) => <li key={b}>{b}</li>)}</ul>
+              <p>{curve.why}</p>
+            </FeatureSection>
+
+            <FeatureSection heading="How to film for it">
+              <p>{curve.shoot}</p>
+            </FeatureSection>
+
+            <FeatureSection heading="Adjust it in the editor">
+              <ul>{curve.tips.map((t) => <li key={t}>{t}</li>)}</ul>
+            </FeatureSection>
+
+            <FeatureSection heading="Questions">
+              <dl style={{ margin: 0 }}>
+                {curve.faq.map(({ q, a }) => <div key={q}><dt>{q}</dt><dd>{a}</dd></div>)}
+              </dl>
+            </FeatureSection>
+
+            <FeatureSection heading="Related">
+              <ul>
+                {curve.related.map((other) => {
+                  const next = findCurve(other);
+                  return next && <li key={other}><Link to={`/curves/${other}`}>{next.name} speed ramp</Link>: {next.tagline}</li>;
+                })}
+                <li><Link to={curve.feature.path}>{curve.feature.label}</Link></li>
+                <li><Link to="/curves">All speed curve presets</Link></li>
+              </ul>
+            </FeatureSection>
+          </div>
+        </section>
+      </main>
       <Footer />
-    </div>
-  );
-}
-
-function Section({ heading, children }: { heading: string; children: ReactNode }) {
-  return (
-    <div style={{ marginBottom: 32 }}>
-      <h2 className="clay-display" style={{ margin: '0 0 10px', fontSize: 22, letterSpacing: '-0.02em' }}>
-        {heading}
-      </h2>
-      <div className="clay-body" style={{ fontSize: 14.5, lineHeight: 1.7 }}>
-        {children}
-      </div>
     </div>
   );
 }

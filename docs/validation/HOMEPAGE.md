@@ -1,5 +1,8 @@
 # Rampify — Homepage & First-Use Experience
 
+> **Superseded 2026-12-24.** The home page, demo clip and demo scripts described here were replaced. See the 2026-12-24 entry
+> in `STATUS.md` and `docs/gsc/DEMO_FOOTAGE.md`.
+
 > Companion to `STATUS.md` / `WORKING_AGREEMENT.md`. Scope: rework the
 > homepage and first-use path around one promise — *make a useful
 > speed-ramped clip without uploading footage* — without redesigning the

@@ -1,3 +1,4 @@
+import { averageSpeed } from '@/lib/curveMath';
 import {JobPresetTools} from './JobPresetTools';
 import {ProjectTools} from './ProjectTools';
 import { useEffect, useMemo, useState } from 'react';
@@ -101,73 +102,6 @@ export function Sidebar() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <ProjectTools />
-      <JobPresetTools />
-      {/* File info — collapsed summary by default */}
-      <SectionCard>
-        <button
-          type="button"
-          onClick={() => setFileInfoOpen((v) => !v)}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
-            width: '100%',
-            background: 'none',
-            border: 'none',
-            padding: 0,
-            cursor: 'pointer',
-            textAlign: 'left',
-          }}
-          aria-expanded={fileInfoOpen}
-        >
-          <span
-            style={{
-              fontSize: 11,
-              color: 'var(--color-text-muted)',
-              fontFamily: 'var(--font-mono)',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              minWidth: 0,
-            }}
-            title={file.name}
-          >
-            {file.name} · {fmtDuration(file.duration)}
-            {file.width > 0 && file.height > 0 ? ` · ${file.width}×${file.height}` : ''}
-          </span>
-          <ChevronIcon open={fileInfoOpen} />
-        </button>
-        {fileInfoOpen && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 1, marginTop: 4 }}>
-            <InfoRow label="Name" value={file.name} mono clip />
-            <InfoRow label="Duration" value={fmtDuration(file.duration)} />
-            {file.width > 0 && file.height > 0 && (
-              <InfoRow label="Resolution" value={`${file.width} × ${file.height}`} />
-            )}
-            {file.size != null && <InfoRow label="Size" value={fmtFileSize(file.size)} />}
-          </div>
-        )}
-      </SectionCard>
-
-      {/* Segments */}
-      <SectionCard>
-        <SectionLabel>{segments.length} {segments.length === 1 ? 'Segment' : 'Segments'}</SectionLabel>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-          {segments.map((segment, index) => (
-            <SegmentRow
-              key={segment.id}
-              segment={segment}
-              index={index}
-              isSelected={segment.id === selected?.id}
-              onSelect={() => selectSegment(segment.id)}
-              onDelete={segments.length > 1 ? () => deleteSegment(segment.id) : undefined}
-            />
-          ))}
-        </div>
-      </SectionCard>
-
       {/* Presets */}
       {selected && (
         <SectionCard>
@@ -189,7 +123,7 @@ export function Sidebar() {
                 cursor: 'pointer',
                 border: `1px solid ${linkCopied ? 'rgba(139, 111, 255, 0.4)' : 'var(--color-border)'}`,
                 background: linkCopied ? 'rgba(139, 111, 255, 0.14)' : 'rgba(255,255,255,0.02)',
-                color: linkCopied ? '#C4B8FF' : 'var(--color-text-subtle)',
+                color: linkCopied ? '#0a0a0a' : 'var(--color-text-muted)',
                 transition: 'border-color 0.12s, background 0.12s, color 0.12s',
               }}
             >
@@ -205,6 +139,63 @@ export function Sidebar() {
           </div>
         </SectionCard>
       )}
+
+      {/* Segments */}
+      <SectionCard>
+        <SectionLabel>{segments.length} {segments.length === 1 ? 'Segment' : 'Segments'}</SectionLabel>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+          {segments.map((segment, index) => (
+            <SegmentRow
+              key={segment.id}
+              segment={segment}
+              index={index}
+              isSelected={segment.id === selected?.id}
+              onSelect={() => selectSegment(segment.id)}
+              onDelete={segments.length > 1 ? () => deleteSegment(segment.id) : undefined}
+            />
+          ))}
+        </div>
+      </SectionCard>
+
+      {/* Undo */}
+      <button
+        type="button"
+        onClick={undo}
+        disabled={history.length === 0}
+        style={{
+          width: '100%',
+          borderRadius: 11,
+          border: `1px solid ${history.length > 0 ? 'rgba(184, 164, 237, 0.3)' : 'var(--color-border)'}`,
+          background: history.length > 0 ? 'rgba(184, 164, 237, 0.1)' : 'transparent',
+          color: history.length > 0 ? '#0a0a0a' : 'var(--color-text-subtle)',
+          padding: '10px 12px',
+          fontSize: 12,
+          fontWeight: 600,
+          cursor: history.length === 0 ? 'default' : 'pointer',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 6,
+          transition: 'background 0.15s, border-color 0.15s, color 0.15s',
+          letterSpacing: '-0.01em',
+          boxShadow: 'none',
+        }}
+      >
+        <UndoIcon active={history.length > 0} />
+        Undo
+        {history.length > 0 && (
+          <span
+            style={{
+              marginLeft: 2,
+              fontSize: 10,
+              color: '#8a8a8a',
+              fontFamily: 'var(--font-mono)',
+            }}
+          >
+            ({history.length})
+          </span>
+        )}
+      </button>
 
       {/* Audio */}
       <SectionCard>
@@ -259,45 +250,57 @@ export function Sidebar() {
         </div>
       </SectionCard>
 
-      {/* Undo */}
-      <button
-        type="button"
-        onClick={undo}
-        disabled={history.length === 0}
-        style={{
-          width: '100%',
-          borderRadius: 11,
-          border: `1px solid ${history.length > 0 ? 'rgba(184, 164, 237, 0.3)' : 'var(--color-border)'}`,
-          background: history.length > 0 ? 'rgba(184, 164, 237, 0.1)' : 'transparent',
-          color: history.length > 0 ? '#b8a4ed' : 'var(--color-text-subtle)',
-          padding: '10px 12px',
-          fontSize: 12,
-          fontWeight: 600,
-          cursor: history.length === 0 ? 'default' : 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 6,
-          transition: 'background 0.15s, border-color 0.15s, color 0.15s',
-          letterSpacing: '-0.01em',
-          boxShadow: 'none',
-        }}
-      >
-        <UndoIcon active={history.length > 0} />
-        Undo
-        {history.length > 0 && (
+
+      {/* File info — collapsed summary by default */}
+      <SectionCard>
+        <button
+          type="button"
+          onClick={() => setFileInfoOpen((v) => !v)}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            width: '100%',
+            background: 'none',
+            border: 'none',
+            padding: 0,
+            cursor: 'pointer',
+            textAlign: 'left',
+          }}
+          aria-expanded={fileInfoOpen}
+        >
           <span
             style={{
-              marginLeft: 2,
-              fontSize: 10,
-              color: '#8a8a8a',
+              fontSize: 11,
+              color: 'var(--color-text-muted)',
               fontFamily: 'var(--font-mono)',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              minWidth: 0,
             }}
+            title={file.name}
           >
-            ({history.length})
+            {file.name} · {fmtDuration(file.duration)}
+            {file.width > 0 && file.height > 0 ? ` · ${file.width}×${file.height}` : ''}
           </span>
+          <ChevronIcon open={fileInfoOpen} />
+        </button>
+        {fileInfoOpen && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 1, marginTop: 4 }}>
+            <InfoRow label="Name" value={file.name} mono clip />
+            <InfoRow label="Duration" value={fmtDuration(file.duration)} />
+            {file.width > 0 && file.height > 0 && (
+              <InfoRow label="Resolution" value={`${file.width} × ${file.height}`} />
+            )}
+            {file.size != null && <InfoRow label="Size" value={fmtFileSize(file.size)} />}
+          </div>
         )}
-      </button>
+      </SectionCard>
+
+      <ProjectTools />
+      <JobPresetTools />
     </div>
   );
 }
@@ -352,12 +355,9 @@ function SegmentRow({
   onSelect: () => void;
   onDelete?: () => void;
 }) {
-  const avgSpeed =
-    segment.curve.points.length > 0
-      ? segment.curve.points.reduce((sum, p) => sum + p.speed, 0) / segment.curve.points.length
-      : 1;
-
-  const speedCol = speedColor(avgSpeed);
+  const speeds = segment.curve.points.map((p) => p.speed);
+  const [slowest, fastest] = speeds.length ? [Math.min(...speeds), Math.max(...speeds)] : [1, 1];
+  const speedCol = speedColor(averageSpeed(segment.curve));
 
   return (
     // div instead of button to avoid invalid <button>-in-<button> nesting (delete button is inside)
@@ -431,7 +431,7 @@ function SegmentRow({
           fontFamily: 'var(--font-mono)',
           fontSize: 10,
           fontWeight: 600,
-          color: speedCol,
+          color: 'var(--color-text-muted)',
           background: `${speedCol}14`,
           border: `1px solid ${speedCol}26`,
           padding: '2px 6px',
@@ -440,7 +440,7 @@ function SegmentRow({
           letterSpacing: '0.01em',
         }}
       >
-        {avgSpeed.toFixed(1)}x
+        {slowest === fastest ? `${+slowest.toFixed(2)}×` : `${+slowest.toFixed(2)}–${+fastest.toFixed(2)}×`}
       </span>
 
       {onDelete && (
@@ -473,6 +473,22 @@ function SegmentRow({
   );
 }
 
+/** The one on/off control in this panel. */
+function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      className="editor-switch"
+      onClick={() => onChange(!checked)}
+    >
+      <span />
+    </button>
+  );
+}
+
 function ToggleRow({
   label,
   checked,
@@ -497,34 +513,7 @@ function ToggleRow({
       }}
     >
       <span>{label}</span>
-      <button
-        type="button"
-        onClick={() => onChange(!checked)}
-        style={{
-          width: 38,
-          height: 22,
-          borderRadius: 999,
-          border: `1px solid ${checked ? 'rgba(184, 164, 237, 0.5)' : 'rgba(10,10,10,0.08)'}`,
-          backgroundColor: checked ? '#0a0a0a' : 'rgba(10,10,10,0.04)',
-          padding: 2,
-          cursor: 'pointer',
-          position: 'relative',
-          transition: 'background-color 0.2s, border-color 0.2s',
-          flexShrink: 0,
-        }}
-      >
-        <span
-          style={{
-            display: 'block',
-            width: 16,
-            height: 16,
-            borderRadius: '50%',
-            backgroundColor: checked ? '#fff' : '#44446A',
-            transform: checked ? 'translateX(16px)' : 'translateX(0)',
-            transition: 'transform 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s',
-          }}
-        />
-      </button>
+      <Switch label={label} checked={checked} onChange={onChange} />
     </label>
   );
 }
@@ -556,7 +545,7 @@ function MotionBlurControl({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       {/* Toggle row */}
-      <label
+      <div
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -607,35 +596,8 @@ function MotionBlurControl({
             </span>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => onToggle(!enabled)}
-          style={{
-            width: 38,
-            height: 22,
-            borderRadius: 999,
-            border: `1px solid ${enabled ? 'rgba(184, 164, 237, 0.5)' : 'rgba(10,10,10,0.08)'}`,
-            backgroundColor: enabled ? '#0a0a0a' : 'rgba(10,10,10,0.04)',
-            padding: 2,
-            cursor: 'pointer',
-            position: 'relative',
-            transition: 'background-color 0.2s, border-color 0.2s',
-            flexShrink: 0,
-          }}
-        >
-          <span
-            style={{
-              display: 'block',
-              width: 16,
-              height: 16,
-              borderRadius: '50%',
-              backgroundColor: enabled ? '#fff' : '#44446A',
-              transform: enabled ? 'translateX(16px)' : 'translateX(0)',
-              transition: 'transform 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s',
-            }}
-          />
-        </button>
-      </label>
+        <Switch label="Motion blur" checked={enabled} onChange={onToggle} />
+      </div>
 
       {enabled && (
         <p style={{ margin: '0 0 2px', fontSize: 10, color: 'var(--color-text-subtle)', padding: '0 2px', lineHeight: 1.4 }}>
@@ -754,7 +716,7 @@ function OpticalFlowControl({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       {/* Toggle row */}
-      <label
+      <div
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -858,35 +820,8 @@ function OpticalFlowControl({
             </span>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => onToggle(!enabled)}
-          style={{
-            width: 38,
-            height: 22,
-            borderRadius: 999,
-            border: `1px solid ${enabled ? 'rgba(184, 164, 237, 0.5)' : 'rgba(10,10,10,0.08)'}`,
-            backgroundColor: enabled ? '#0a0a0a' : 'rgba(10,10,10,0.04)',
-            padding: 2,
-            cursor: 'pointer',
-            position: 'relative',
-            transition: 'background-color 0.2s, border-color 0.2s',
-            flexShrink: 0,
-          }}
-        >
-          <span
-            style={{
-              display: 'block',
-              width: 16,
-              height: 16,
-              borderRadius: '50%',
-              backgroundColor: enabled ? '#fff' : '#44446A',
-              transform: enabled ? 'translateX(16px)' : 'translateX(0)',
-              transition: 'transform 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s',
-            }}
-          />
-        </button>
-      </label>
+        <Switch label="Frame interpolation" checked={enabled} onChange={onToggle} />
+      </div>
 
       {/* Quality selector + estimate */}
       {enabled && (
@@ -985,26 +920,7 @@ function CropControl({
         }}
       >
         <span>Crop / aspect ratio</span>
-        <button
-          type="button"
-          onClick={() => onToggle(!enabled)}
-          style={{
-            width: 38, height: 22, borderRadius: 999,
-            border: `1px solid ${enabled ? 'rgba(184, 164, 237, 0.5)' : 'rgba(10,10,10,0.08)'}`,
-            backgroundColor: enabled ? '#0a0a0a' : 'rgba(10,10,10,0.04)',
-            padding: 2, cursor: 'pointer', position: 'relative',
-            transition: 'background-color 0.2s, border-color 0.2s', flexShrink: 0,
-          }}
-        >
-          <span
-            style={{
-              display: 'block', width: 16, height: 16, borderRadius: '50%',
-              backgroundColor: enabled ? '#fff' : '#44446A',
-              transform: enabled ? 'translateX(16px)' : 'translateX(0)',
-              transition: 'transform 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s',
-            }}
-          />
-        </button>
+        <Switch label="Crop / aspect ratio" checked={enabled} onChange={onToggle} />
       </label>
 
       {enabled && (
@@ -1062,26 +978,7 @@ function ColorControl({
         }}
       >
         <span>Color grading</span>
-        <button
-          type="button"
-          onClick={() => onToggle(!enabled)}
-          style={{
-            width: 38, height: 22, borderRadius: 999,
-            border: `1px solid ${enabled ? 'rgba(184, 164, 237, 0.5)' : 'rgba(10,10,10,0.08)'}`,
-            backgroundColor: enabled ? '#0a0a0a' : 'rgba(10,10,10,0.04)',
-            padding: 2, cursor: 'pointer', position: 'relative',
-            transition: 'background-color 0.2s, border-color 0.2s', flexShrink: 0,
-          }}
-        >
-          <span
-            style={{
-              display: 'block', width: 16, height: 16, borderRadius: '50%',
-              backgroundColor: enabled ? '#fff' : '#44446A',
-              transform: enabled ? 'translateX(16px)' : 'translateX(0)',
-              transition: 'transform 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s',
-            }}
-          />
-        </button>
+        <Switch label="Color grading" checked={enabled} onChange={onToggle} />
       </label>
 
       {enabled && (
@@ -1121,7 +1018,7 @@ function ProBadge({
   label?: string;
   tone?: 'upsell' | 'ok';
 }) {
-  const color = tone === 'ok' ? '#2d8d8d' : '#b8a4ed';
+  const color = tone === 'ok' ? '#1f6464' : '#4a4a4a';
   return (
     <button
       type="button"

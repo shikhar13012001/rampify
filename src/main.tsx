@@ -1,7 +1,6 @@
 import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createRoot, hydrateRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
-import { HelmetProvider } from 'react-helmet-async';
 import { inject } from '@vercel/analytics';
 import './styles/globals.css';
 import App from './App';
@@ -34,12 +33,17 @@ expectAuthState();
 // here — this call only loads and configures the script once.
 if (hasAnalyticsConsent()) initGoogleAnalytics();
 
-createRoot(document.getElementById('root')!).render(
+const container = document.getElementById('root')!;
+const app = (
   <StrictMode>
-    <HelmetProvider>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
-    </HelmetProvider>
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
   </StrictMode>
 );
+
+// scripts/prerender-seo.mjs stamps each static page with the path it rendered.
+// Hydrate only that exact page. The editor, the dev server and any fallback
+// document start from an empty root instead.
+if (container.dataset.prerendered === window.location.pathname) hydrateRoot(container, app);
+else createRoot(container).render(app);

@@ -20,12 +20,13 @@ describe('hero CTAs — source-level routing consistency', () => {
     expect(landingSrc).toMatch(/to="\/editor"[\s\S]{0,800}Choose your video/);
   });
 
-  it('secondary CTA "Try a demo clip" links to /editor?demo=1', () => {
-    expect(landingSrc).toMatch(/to="\/editor\?demo=1"[\s\S]{0,800}Try a demo clip/);
+  it('secondary CTA opens the demo clip the visitor is watching', () => {
+    expect(landingSrc).toContain('to={`/editor?demo=${clip}`} secondary>Try the demo clip');
+    expect(landingSrc).toContain('onClipChange={setClip}');
   });
 
   it('DropZone.tsx actually reads the same "demo" query param Landing.tsx links to', () => {
-    expect(dropZoneSrc).toContain("params.get('demo')");
+    expect(dropZoneSrc).toContain("get('demo')");
   });
 
   it('the free-export-limit line near the CTAs uses the real SIGNED_IN_FREE_LIMIT constant, not a hardcoded number', () => {
@@ -35,12 +36,8 @@ describe('hero CTAs — source-level routing consistency', () => {
     expect(landingSrc).not.toMatch(/Free:\s*\d+\s*exports/);
   });
 
-  it('the browser-support line reuses the exact established capability-warning wording, not new unverified phrasing', () => {
-    const exportModalSrc = readFileSync(
-      join(__dirname, '..', '..', 'src', 'features', 'export', 'ExportModal.tsx'),
-      'utf-8',
-    );
-    expect(landingSrc).toContain('Try an up-to-date Chrome, Firefox, or Edge');
-    expect(exportModalSrc).toContain('Try an up-to-date Chrome, Firefox, or Edge');
+  it('says which browsers work before the click, naming none we have not tested', () => {
+    expect(landingSrc).toContain('Works in Chrome, Edge and Firefox on a computer.');
+    expect(landingSrc).toContain('<BrowserNotice />');
   });
 });

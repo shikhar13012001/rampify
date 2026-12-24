@@ -21,21 +21,18 @@ const root = join(__dirname, '..', '..');
 const speedRampSrc = readFileSync(join(root, 'src', 'pages', 'features', 'SpeedRamp.tsx'), 'utf-8');
 
 describe('/features/speed-ramp — reproducible example (source-level)', () => {
-  it('includes the original example clip, with real ffprobe-derived specs (not invented numbers)', () => {
-    expect(speedRampSrc).toContain('/demo/sample-clip.mp4');
-    expect(speedRampSrc).toMatch(/width:\s*640/);
-    expect(speedRampSrc).toMatch(/height:\s*360/);
-    expect(speedRampSrc).toMatch(/fps:\s*30/);
+  it('plays a demo clip instead of describing one', () => {
+    expect(speedRampSrc).toContain('<RampPreview');
   });
 
   it('names the actual preset/curve used, sourced from the real presets module (not a hardcoded duplicate)', () => {
-    expect(speedRampSrc).toContain("import { heroMoment } from '@/lib/presets'");
+    expect(speedRampSrc).toMatch(/import \{[^}]*\bheroMoment\b[^}]*\} from '@\/lib\/presets'/);
     expect(speedRampSrc).toContain('Hero Moment');
   });
 
   it('includes numbered steps to reproduce the effect', () => {
     expect(speedRampSrc).toMatch(/<ol[\s\S]*?<\/ol>/);
-    expect(speedRampSrc.toLowerCase()).toContain('reproduce this effect');
+    expect(speedRampSrc.toLowerCase()).toContain('how to speed ramp a clip');
   });
 
   it('includes a practical explanation of when slow motion looks poor', () => {
@@ -52,15 +49,17 @@ describe('/features/speed-ramp — reproducible example (source-level)', () => {
   });
 
   it('the example-to-editor CTA routes to the exact demo path DropZone.tsx handles', () => {
-    expect(speedRampSrc).toContain('to="/editor?demo=1"');
+    expect(speedRampSrc).toContain('/editor?demo=1');
     const dropZoneSrc = readFileSync(join(root, 'src', 'components', 'DropZone.tsx'), 'utf-8');
-    expect(dropZoneSrc).toContain("params.get('demo')");
+    expect(dropZoneSrc).toContain("get('demo')");
   });
 
   it('does not claim WebM/VP9 export support — no such capability exists anywhere in the export pipeline', () => {
     const ffmpegBridgeSrc = readFileSync(join(root, 'src', 'lib', 'ffmpegBridge.ts'), 'utf-8');
     expect(ffmpegBridgeSrc.toLowerCase()).not.toContain('webm');
-    expect(speedRampSrc.toLowerCase()).not.toContain('webm');
+    // WebM opens but is never written, so it may only be named beside "open" or "choose".
+    expect(speedRampSrc).not.toMatch(/(export|save)[^.;]*WebM/i);
+    expect(speedRampSrc).toContain('exports are MP4');
     expect(speedRampSrc.toLowerCase()).not.toContain('vp9');
   });
 

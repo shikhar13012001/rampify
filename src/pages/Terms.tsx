@@ -1,7 +1,6 @@
-import { ClayNav } from '@/components/marketing/ClayNav';
-import { Footer } from '@/components/marketing/Footer';
-import { Seo } from '@/components/Seo';
+import { SitePage } from '@/components/marketing/SitePage';
 import { SUPPORT_EMAIL } from '@/config/brand.mjs';
+import { FREE_EXPORT_RESOLUTION, FOUNDER_PRICE_USD, PRO_ANNUAL_USD, PRO_MONTHLY_USD, SIGNED_IN_FREE_LIMIT } from '@/lib/planConfig';
 
 const SECTIONS = [
   {
@@ -29,9 +28,9 @@ const SECTIONS = [
   {
     title: '4. Subscriptions and billing',
     body: [
-      'Rampcut offers a Free plan (3 exports per month, 720p) and a Pro plan (unlimited exports, 4K, AI interpolation, beat sync). Pro is available monthly at $12/month or annually at $96/year.',
+      `Rampcut offers a Free plan (${SIGNED_IN_FREE_LIMIT} exports per month, up to ${FREE_EXPORT_RESOLUTION}) and a Pro plan (unlimited exports, 4K, AI slow motion, beat sync, captions). Pro costs $${PRO_MONTHLY_USD} per month or $${PRO_ANNUAL_USD} per year. While founder seats are available, a single payment of $${FOUNDER_PRICE_USD} buys Pro with no renewal.`,
       'Payment is processed by Dodo Payments, our Merchant of Record. We never see or store your card details.',
-      'You can cancel at any time from the editor. Cancellation takes effect at the end of your billing period — you keep Pro access until then.',
+      'You can cancel at any time from "Manage subscription" in the account menu. Cancellation takes effect at the end of your billing period — you keep Pro access until then.',
       `If you're not satisfied within 14 days of your first Pro payment, contact ${SUPPORT_EMAIL} for a full refund. After 14 days, you can cancel future billing but past payments are non-refundable.`,
       'We may change prices with at least 30 days\' notice. Existing subscribers keep their current price until the next renewal.',
     ],
@@ -41,7 +40,7 @@ const SECTIONS = [
     body: [
       'Your video files are processed locally in your browser and are never uploaded to our servers. You retain all rights to your content.',
       'We do not claim any ownership or license to your videos, your curves, or your exported files.',
-      'We store only an anonymous count of your exports (a timestamp per export) to enforce the free-plan limit — no file content or metadata.',
+      'When you export while signed in, we store the time and a random export ID against your account to enforce the free-plan limit. The privacy policy lists everything else we store.',
     ],
   },
   {
@@ -76,89 +75,24 @@ const SECTIONS = [
 
 export function Terms() {
   return (
-    <div className="clay-page">
-      <Seo
-        title="Terms of Service — Rampcut Video Speed Editor"
-        description="Rampcut terms of service: acceptable use, subscription billing, refunds, and liability for a browser-based local-first video editing tool."
-        path="/terms"
-      />
-      <ClayNav ctaLabel="Open editor" />
-
-      <section style={{ padding: '80px 24px 64px' }}>
-        <div style={{ maxWidth: 760, margin: '0 auto' }}>
-          <p
-            style={{
-              margin: '0 0 12px',
-              fontSize: 12,
-              fontWeight: 600,
-              textTransform: 'uppercase',
-              letterSpacing: '0.1em',
-              color: 'var(--color-clay-ink-muted)',
-            }}
-          >
-            Legal
-          </p>
-          <h1
-            className="clay-display"
-            style={{ margin: 0, fontSize: 'clamp(36px, 5vw, 52px)' }}
-          >
-            Terms of Service
-          </h1>
-          <p className="clay-body" style={{ margin: '16px 0 0', fontSize: 14, color: 'var(--color-clay-ink-muted)' }}>
-            Last updated June 24, 2026
-          </p>
-        </div>
-      </section>
-
-      <section style={{ padding: '0 24px 96px' }}>
-        <div style={{ maxWidth: 760, margin: '0 auto' }}>
-          {SECTIONS.map((section, i) => (
-            <div
-              key={section.title}
-              style={{
-                padding: '28px 0',
-                borderBottom: i < SECTIONS.length - 1 ? '1px solid var(--color-clay-line)' : 'none',
-              }}
-            >
-              <h2
-                style={{
-                  margin: '0 0 14px',
-                  fontSize: 18,
-                  fontWeight: 600,
-                  letterSpacing: '-0.02em',
-                  color: 'var(--color-clay-ink)',
-                }}
-              >
-                {section.title}
-              </h2>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {section.body.map((para, j) => (
-                  <p
-                    key={j}
-                    className="clay-body"
-                    style={{ margin: 0, fontSize: 14, lineHeight: 1.7 }}
-                  >
-                    {para}
-                  </p>
-                ))}
-              </div>
+    <SitePage
+      path="/terms"
+      name="Terms of service"
+      title="Rampcut Terms of Service"
+      description="The terms for using Rampcut: your account, acceptable use, subscriptions and refunds, ownership of your videos, and limits on liability."
+      h1="Terms of Service"
+      intro="Last updated December 24, 2026"
+    >
+      <section style={{ padding: '0 24px 80px' }}>
+        <div className="site-text clay-body site-prose is-legal">
+          {SECTIONS.map((section) => (
+            <div key={section.title}>
+              <h2>{section.title}</h2>
+              {section.body.map((para) => <p key={para}>{para}</p>)}
             </div>
           ))}
-
-          <p className="clay-body" style={{ margin: '40px 0 0', fontSize: 13, color: 'var(--color-clay-ink-muted)' }}>
-            Questions about these terms? Email{' '}
-            <a
-              href={`mailto:${SUPPORT_EMAIL}`}
-              style={{ color: 'var(--color-clay-ink)', fontWeight: 600, textDecoration: 'none' }}
-            >
-              {SUPPORT_EMAIL}
-            </a>
-            .
-          </p>
         </div>
       </section>
-
-      <Footer />
-    </div>
+    </SitePage>
   );
 }

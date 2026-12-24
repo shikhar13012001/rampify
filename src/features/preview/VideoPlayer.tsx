@@ -474,7 +474,7 @@ function TransportBar({ isPlaying, playheadTime, duration, progress, onTogglePla
           border: '1px solid rgba(139, 111, 255, 0.3)',
           cursor: 'pointer',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          color: '#A898FF',
+          color: 'var(--color-text)',
           transition: 'background 0.15s, border-color 0.15s',
         }}
         onMouseEnter={(e) => {
@@ -508,6 +508,9 @@ function TransportBar({ isPlaying, playheadTime, duration, progress, onTogglePla
           type="range" min={0} max={1} step={0.0001}
           value={Number.isFinite(progress) ? progress : 0}
           onChange={handleScrub}
+          className="editor-scrub"
+          aria-label="Playback position"
+          aria-valuetext={`${formatTime(playheadTime)} of ${formatTime(duration)}`}
           style={{ position: 'absolute', inset: 0, width: '100%', opacity: 0, cursor: 'pointer', height: '100%' }}
         />
       </div>

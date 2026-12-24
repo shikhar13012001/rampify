@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { PRESETS } from '@/lib/presets';
 import type { SpeedCurve } from '@/types/editor';
 
@@ -16,20 +15,7 @@ function pointsMatch(a: SpeedCurve, b: SpeedCurve): boolean {
 }
 
 export function PresetPanel({ onSelect, currentCurve }: PresetPanelProps) {
-  const [interpType, setInterpType] = useState<'linear' | 'bezier'>(
-    currentCurve?.type ?? 'bezier'
-  );
-
-  const handleToggle = (type: 'linear' | 'bezier') => {
-    setInterpType(type);
-    if (currentCurve) {
-      onSelect({ ...currentCurve, type });
-    }
-  };
-
-  const handlePreset = (curve: SpeedCurve) => {
-    onSelect({ ...curve, type: interpType });
-  };
+  const interpType = currentCurve?.type ?? 'bezier';
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -48,7 +34,8 @@ export function PresetPanel({ onSelect, currentCurve }: PresetPanelProps) {
           <button
             key={t}
             type="button"
-            onClick={() => handleToggle(t)}
+            aria-pressed={interpType === t}
+            onClick={() => { if (currentCurve) onSelect({ ...currentCurve, type: t }); }}
             style={{
               flex: 1,
               padding: '5px 0',
@@ -59,9 +46,9 @@ export function PresetPanel({ onSelect, currentCurve }: PresetPanelProps) {
               textTransform: 'capitalize',
               border: 'none',
               background: interpType === t
-                ? 'rgba(139, 111, 255, 0.18)'
+                ? 'rgba(184, 164, 237, 0.45)'
                 : 'transparent',
-              color: interpType === t ? '#C4B8FF' : 'var(--color-text-subtle)',
+              color: interpType === t ? '#0a0a0a' : 'var(--color-text-muted)',
               transition: 'background 0.15s, color 0.15s',
               letterSpacing: '-0.01em',
             }}
@@ -71,6 +58,12 @@ export function PresetPanel({ onSelect, currentCurve }: PresetPanelProps) {
         ))}
       </div>
 
+      <p style={{ margin: 0, fontSize: 11, lineHeight: 1.4, color: 'var(--color-text-muted)' }}>
+        {interpType === 'bezier'
+          ? 'One smooth line through your points. Speed eases in and out.'
+          : 'Straight lines between your points, for hard speed changes.'}
+      </p>
+
       {/* Preset buttons */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 3 }}>
         {PRESETS.map((preset) => {
@@ -79,7 +72,8 @@ export function PresetPanel({ onSelect, currentCurve }: PresetPanelProps) {
             <button
               key={preset.id}
               type="button"
-              onClick={() => handlePreset(preset.curve)}
+              aria-pressed={active}
+              onClick={() => onSelect(preset.curve)}
               style={{
                 padding: '6px 8px',
                 borderRadius: 7,
@@ -87,9 +81,9 @@ export function PresetPanel({ onSelect, currentCurve }: PresetPanelProps) {
                 fontWeight: 500,
                 textAlign: 'center',
                 cursor: 'pointer',
-                border: `1px solid ${active ? 'rgba(139, 111, 255, 0.4)' : 'var(--color-border)'}`,
-                background: active ? 'rgba(139, 111, 255, 0.1)' : 'rgba(255,255,255,0.02)',
-                color: active ? '#C4B8FF' : 'var(--color-text-muted)',
+                border: `1px solid ${active ? '#0a0a0a' : 'var(--color-border)'}`,
+                background: active ? 'rgba(184, 164, 237, 0.45)' : 'transparent',
+                color: active ? '#0a0a0a' : 'var(--color-text-muted)',
                 transition: 'border-color 0.12s, background 0.12s, color 0.12s',
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
@@ -102,6 +96,25 @@ export function PresetPanel({ onSelect, currentCurve }: PresetPanelProps) {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** Phone version: one swipeable row above the curve, so presets are not
+ *  behind the panels menu. Hidden on wider screens (globals.css). */
+export function PresetStrip({ onSelect, currentCurve }: PresetPanelProps) {
+  return (
+    <div className="editor-preset-strip" role="group" aria-label="Speed presets">
+      {PRESETS.map((preset) => (
+        <button
+          key={preset.id}
+          type="button"
+          aria-pressed={currentCurve ? pointsMatch(currentCurve, preset.curve) : false}
+          onClick={() => onSelect(preset.curve)}
+        >
+          {preset.label}
+        </button>
+      ))}
     </div>
   );
 }

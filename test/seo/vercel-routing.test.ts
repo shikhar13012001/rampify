@@ -134,3 +134,13 @@ describe('vercel.json redirects — legacy hosts consolidate to the canonical do
     }
   });
 });
+
+describe('.vercelignore', () => {
+  it('uploads every HTML file the build starts from', () => {
+    const root = join(__dirname, '..', '..');
+    const inputs = [...readFileSync(join(root, 'vite.config.ts'), 'utf-8').matchAll(/__dirname, '([\w-]+\.html)'/g)].map((m) => m[1]);
+    const allowed = readFileSync(join(root, '.vercelignore'), 'utf-8').split(/\r?\n/);
+    expect(inputs).toContain('app.html');
+    for (const file of inputs) expect(allowed).toContain(`!${file}`);
+  });
+});

@@ -49,7 +49,12 @@ async function loadRenderer() {
     configFile: false,
     logLevel: 'error',
     mode: 'production',
-    define: { __APP_VERSION__: '"prerender"' },
+    define: {
+      __APP_VERSION__: '"prerender"',
+      // Importing the app starts Firebase Auth, which throws without a key.
+      // Nothing here signs in, so the pages must build with no Firebase setup.
+      'import.meta.env.VITE_FIREBASE_API_KEY': '"prerender"',
+    },
     plugins: [stubs, react()],
     resolve: { alias: { '@': join(root, 'src') } },
     ssr: { noExternal: true },

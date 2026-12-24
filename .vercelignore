@@ -9,6 +9,7 @@
 !vite.config.ts
 !vitest.config.ts
 !index.html
+!app.html
 !vercel.json
 !firebase.json
 !firestore.rules

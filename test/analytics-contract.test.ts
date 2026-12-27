@@ -19,6 +19,7 @@ import {
 import { createExportAttempt } from '../src/lib/exportAttempt';
 import { createErrorReporter } from '../src/lib/globalErrors';
 import type { AnalyticsEvent } from '../src/lib/analytics';
+import { FEEDBACK_QUESTIONS } from '../src/lib/feedback';
 
 class MemoryStorage implements Storage {
   private store = new Map<string, string>();
@@ -65,7 +66,21 @@ function everyEvent(): Array<[string, AnalyticsEvent]> {
     ['editor_opened', { name: 'editor_opened' }],
     ['clip_loaded own', { name: 'clip_loaded', props: { source: 'own', isRestoredSession: false, durationSec: 12.3, width: 1920, height: 1080, sizeMB: 48.2 } }],
     ['clip_loaded demo (null size)', { name: 'clip_loaded', props: { source: 'demo', isRestoredSession: true, durationSec: 6, width: 1280, height: 720, sizeMB: null } }],
-    ['curve_changed', { name: 'curve_changed', props: { segmentCount: 4 } }],
+    ['curve_changed by hand', { name: 'curve_changed', props: { segmentCount: 4, presetId: null } }],
+    ['curve_changed preset', { name: 'curve_changed', props: { segmentCount: 1, presetId: 'whipPan' } }],
+    ...(['file_type', 'too_large', 'too_long', 'unreadable'] as const).map((reason): [string, AnalyticsEvent] =>
+      [`clip_rejected ${reason}`, { name: 'clip_rejected', props: { errorCode: reason, source: 'upload', fileKind: 'mov', sizeMB: 140.2, durationSec: 912.4 } }]),
+    ...(['mp4', 'mov', 'webm', 'other_video', 'audio', 'image', 'other'] as const).map((kind): [string, AnalyticsEvent] =>
+      [`clip_rejected kind ${kind}`, { name: 'clip_rejected', props: { errorCode: 'file_type', source: 'batch', fileKind: kind, sizeMB: 0 } }]),
+    ['clip_trimmed', { name: 'clip_trimmed', props: { durationSec: 94.3, keptSec: 30, startSec: 40.5 } }],
+    ['preset_applied', { name: 'preset_applied', props: { presetId: 'heroMoment', source: 'starter' } }],
+    ...(['ready', 'sign_in', 'upgrade', 'quota', 'browser', 'combination'] as const).flatMap((exportState): Array<[string, AnalyticsEvent]> => [
+      [`export_opened ${exportState}`, { name: 'export_opened', props: { tier: 'guest', exportState } }],
+      [`export_closed ${exportState}`, { name: 'export_closed', props: { tier: 'free', exportState } }],
+    ]),
+    ...Object.entries(FEEDBACK_QUESTIONS).flatMap(([place, { answers }]) => answers.map(({ id }): [string, AnalyticsEvent] =>
+      [`feedback_given ${place} ${id}`, { name: 'feedback_given', props: { answer: id, source: place } }])),
+    ['upgrade_viewed with source', { name: 'upgrade_viewed', props: { source: 'ai_slow_motion' } }],
     ['curve_link_copied', { name: 'curve_link_copied', props: { pointCount: 5 } }],
     ['curve_link_opened', { name: 'curve_link_opened', props: { source: 'link', presetId: null } }],
     ['upgrade_viewed', { name: 'upgrade_viewed' }],

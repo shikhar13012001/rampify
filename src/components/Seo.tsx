@@ -14,6 +14,32 @@ function setAttribute(selector: string, attribute: string, value: string) {
   document.head.querySelector(selector)?.setAttribute(attribute, value);
 }
 
+/** Creates the tag when the page started from app.html, which has none of them. */
+function setHeadTag(tag: 'link' | 'meta', key: [name: string, value: string], attribute: string, value: string) {
+  let element = document.head.querySelector(`${tag}[${key[0]}="${key[1]}"]`);
+  if (!element) {
+    element = document.createElement(tag);
+    element.setAttribute(...key);
+    document.head.append(element);
+  }
+  element.setAttribute(attribute, value);
+}
+
+/** Same rule as the build: only the production site may be indexed. */
+function publicRobots(): string {
+  return window.location.hostname === new URL(SITE_URL).hostname ? 'index, follow' : 'noindex, nofollow';
+}
+
+/** Head tags for app screens (/editor, /upgrade/*). They are not search pages. */
+export function AppScreenHead({ title }: { title: string }) {
+  useEffect(() => {
+    document.title = title;
+    setHeadTag('meta', ['name', 'robots'], 'content', 'noindex');
+    document.head.querySelector('link[rel="canonical"]')?.remove();
+  }, [title]);
+  return null;
+}
+
 /**
  * The only place a page's head tags come from. At build time the values are
  * recorded for scripts/prerender-seo.mjs. In the browser the tags already in
@@ -27,8 +53,9 @@ export function Seo({ title, description, path, jsonLd = [] }: SeoProps) {
   useEffect(() => {
     const url = `${SITE_URL}${path}`;
     document.title = title;
-    setAttribute('link[rel="canonical"]', 'href', url);
-    setAttribute('meta[name="description"]', 'content', description);
+    setHeadTag('link', ['rel', 'canonical'], 'href', url);
+    setHeadTag('meta', ['name', 'description'], 'content', description);
+    setHeadTag('meta', ['name', 'robots'], 'content', publicRobots());
     setAttribute('meta[property="og:url"]', 'content', url);
     for (const selector of ['meta[property="og:title"]', 'meta[name="twitter:title"]']) {
       setAttribute(selector, 'content', title);

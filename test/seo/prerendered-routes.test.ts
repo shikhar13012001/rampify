@@ -61,8 +61,8 @@ describe('production build — prerendered marketing routes', () => {
   const routes = [
     { file: 'index.html', path: '/', h1: 'Speed ramp your video online. No upload, ever.' },
     { file: 'pricing/index.html', path: '/pricing', h1: 'Free to start, $12 a month for Pro' },
-    { file: 'features/speed-ramp/index.html', path: '/features/speed-ramp', h1: 'Speed ramp a video by drawing its curve' },
-    { file: 'curves/index.html', path: '/curves', h1: 'Speed ramp presets' },
+    { file: 'features/speed-ramp/index.html', path: '/features/speed-ramp', h1: 'Speed ramp a video by drawing its speed curve' },
+    { file: 'curves/index.html', path: '/curves', h1: 'Speed curve presets for speed ramps' },
     { file: 'curves/hero-moment/index.html', path: '/curves/hero-moment', h1: 'Hero Moment speed ramp' },
   ];
 
@@ -173,10 +173,10 @@ describe('/features/speed-ramp — static HTML (direct navigation, before hydrat
   it('canonical points to itself, consistent with the h1/title also served', () => {
     const html = readDist('features/speed-ramp/index.html');
     expect(html).toContain(`<link rel="canonical" href="${SITE_URL}/features/speed-ramp" />`);
-    expect(html).toContain('<title>Speed Ramp Video Editor');
+    expect(html).toContain('<title>Online Speed Ramp Editor: Draw a Speed Curve');
     const h1Matches = [...html.matchAll(/<h1[^>]*>(.*?)<\/h1>/g)];
     expect(h1Matches.length).toBe(1);
-    expect(h1Matches[0][1]).toBe('Speed ramp a video by drawing its curve');
+    expect(h1Matches[0][1]).toBe('Speed ramp a video by drawing its speed curve');
   });
 
   it('carries real, crawlable internal links to Home, Pricing, and Docs — not just the editor', () => {

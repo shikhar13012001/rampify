@@ -8,10 +8,10 @@ import { breadcrumbLd, collectionLd } from '@/content/schema';
 import { CURVES } from '@/content/curves.mjs';
 
 const FEATURES = [
-  { name: 'Speed ramp', path: '/features/speed-ramp', does: 'Changes speed along a curve you draw, from 0.1× to 10×.', plan: 'Free', limit: '30 s and 100 MB per clip' },
+  { name: 'Speed ramp', path: '/features/speed-ramp', does: 'Changes speed along a curve you draw, from 0.1× to 10×.', plan: 'Free', limit: '30 s of each clip, 100 MB a file' },
   { name: 'Speed curve presets', path: '/curves', does: `Starts you from one of ${CURVES.length} ready-made curves.`, plan: 'Free', limit: 'Same as speed ramp' },
   { name: 'Beat sync', path: '/features/beat-sync', does: 'Speeds up or slows down on the beats in your track.', plan: 'Pro. Finding beats is free', limit: '120 s of audio' },
-  { name: 'AI slow motion', path: '/features/ai-slow-motion', does: 'Generates in-between frames so slow parts look smoother.', plan: 'Pro', limit: '720p source, 10 s' },
+  { name: 'AI slow motion', path: '/features/ai-slow-motion', does: 'Generates in-between frames so slow parts look smoother.', plan: 'Pro', limit: '720p source, 10 s of a clip' },
   { name: '4K export', path: '/features/4k-export', does: 'Saves the MP4 at 3840×2160.', plan: 'Pro', limit: 'Not with AI slow motion' },
   { name: 'Private editing', path: '/features/privacy', does: 'Edits and exports on your computer. No video upload.', plan: 'Every plan', limit: 'Chrome, Edge or Firefox' },
 ];

@@ -224,7 +224,7 @@ export function Sidebar() {
             tier={tier}
             onToggle={setBlurEnabled}
             onIntensityChange={setBlurIntensity}
-            onUpgrade={() => setUpgradeModalOpen(true)}
+            onUpgrade={() => setUpgradeModalOpen(true, 'blur')}
           />
           <OpticalFlowControl
             enabled={ofSettings.enabled}
@@ -233,7 +233,7 @@ export function Sidebar() {
             tier={tier}
             onToggle={setOFEnabled}
             onQualityChange={setOFQuality}
-            onUpgrade={() => setUpgradeModalOpen(true)}
+            onUpgrade={() => setUpgradeModalOpen(true, 'ai_slow_motion')}
           />
           <CropControl
             enabled={cropSettings.enabled}

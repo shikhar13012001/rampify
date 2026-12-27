@@ -32,11 +32,11 @@ const FAQ: Faq[] = [
   },
   {
     q: 'How long can my clip be?',
-    a: 'Up to 30 seconds and 100 MB per clip. MP4, MOV and WebM files open, and exports are MP4.',
+    a: 'Files can be up to 10 minutes and 100 MB. When one runs past 30 seconds, you pick the part to edit. MP4, MOV and WebM open, and exports are MP4.',
   },
   {
     q: 'Will my slow motion look choppy?',
-    a: 'That depends on how you filmed it. Footage shot at 60 or 120 fps has enough frames to slow down. For 24 or 30 fps footage, Pro can generate extra frames with RIFE on clips up to 720p and 10 seconds.',
+    a: 'That depends on how you filmed it. Footage shot at 60 or 120 fps has enough frames to slow down. For 24 or 30 fps footage, Pro can generate extra frames with RIFE for up to 10 seconds of a clip at 720p or smaller.',
   },
   {
     q: 'Can I cancel Pro?',
@@ -94,7 +94,7 @@ export function Landing() {
               <div className="site-card">
                 <BeatCurve switcher={false} />
                 <h3><Link to="/features/beat-sync">Put it on the beat</Link></h3>
-                <p>Add a track and Rampcut finds the beats, then builds a curve that hits them. Finding beats is free; applying them needs Pro.</p>
+                <p>Make a velocity edit: add a track, and Rampcut finds the beats and builds a curve that hits them. Finding beats is free; applying them needs Pro.</p>
               </div>
               <div className="site-card">
                 <FrameStrip switcher={false} />
@@ -112,7 +112,7 @@ export function Landing() {
           <div className="site-wrap">
             <h2 className="clay-display site-h2">From clip to MP4</h2>
             <ol className="site-steps">
-              <li><b>Open a clip.</b> MP4, MOV or WebM, up to 30 seconds.</li>
+              <li><b>Open a clip.</b> MP4, MOV or WebM. Pick up to 30 seconds of it.</li>
               <li><b>Shape the curve.</b> Start from a preset or click the line to add your own points.</li>
               <li><b>Export.</b> The MP4 saves to your computer.</li>
             </ol>

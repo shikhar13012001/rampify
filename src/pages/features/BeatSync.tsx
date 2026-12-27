@@ -32,7 +32,8 @@ export function BeatSyncFeature() {
       <FeatureSection heading="What does beat sync do?">
         <p>
           Beat sync finds strong hits in an audio track and builds a speed curve around them. Your clip then speeds up or slows down
-          in time with the music. It changes the speed of footage you already have; it does not cut or rearrange clips.
+          in time with the music, which editors call a velocity edit. It changes the speed of footage you already have; it does not
+          cut or rearrange clips.
         </p>
       </FeatureSection>
 

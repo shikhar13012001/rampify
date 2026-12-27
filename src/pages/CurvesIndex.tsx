@@ -14,19 +14,20 @@ export function CurvesIndex() {
   return (
     <div className="clay-page">
       <Seo
-        title={`${CURVES.length} Free Speed Ramp Presets and Curves | Rampcut`}
-        description="Speed ramp presets with every control point listed: hero shot, bullet time, whip pan, impact and more. Watch each one play, then open it in the editor."
+        title={`${CURVES.length} Free Speed Curve Presets for Speed Ramps | Rampcut`}
+        description="Speed curve presets for ramps and velocity edits, with every control point listed: bullet time, whip pan, impact and more. Watch each one play and try it."
         path="/curves"
-        jsonLd={[breadcrumbLd(CRUMBS), collectionLd('Speed ramp presets', '/curves', CURVES.map((c) => ({ name: c.name, path: `/curves/${c.slug}` })))]}
+        jsonLd={[breadcrumbLd(CRUMBS), collectionLd('Speed curve presets', '/curves', CURVES.map((c) => ({ name: c.name, path: `/curves/${c.slug}` })))]}
       />
       <ClayNav />
       <main>
         <section className="site-hero is-single">
           <div>
             <Breadcrumbs items={CRUMBS} />
-            <h1 className="clay-display">Speed ramp presets</h1>
+            <h1 className="clay-display">Speed curve presets for speed ramps</h1>
             <p className="clay-body site-lead">
-              Pick a curve to see it play on real footage. Each page lists its points, so you can copy them into any editor with speed keyframes.
+              Curves for speed ramps, velocity edits and slow motion. Pick one to see it play on real footage. Each page lists its points, so you can copy them into any editor with speed keyframes.
+              To shape your own, open the <Link to="/features/speed-ramp">speed curve editor</Link>.
             </p>
           </div>
         </section>

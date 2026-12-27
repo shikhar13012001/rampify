@@ -1,5 +1,25 @@
 import {fingerprintFile} from './projectManifest';
+import { MAX_SOURCE_BYTES, MAX_SOURCE_SECONDS } from './clipSection';
 import type { VideoFile } from '@/types/editor';
+
+export type ClipRejection = 'file_type' | 'too_large' | 'too_long' | 'unreadable';
+
+/** A clip the editor can't open, with a reason analytics can count. */
+export class ClipRejectedError extends Error {
+  readonly reason: ClipRejection;
+  readonly durationSec?: number;
+  constructor(reason: ClipRejection, message: string, durationSec?: number) {
+    super(message);
+    this.name = 'ClipRejectedError';
+    this.reason = reason;
+    this.durationSec = durationSec;
+  }
+}
+
+function describeLength(seconds: number): string {
+  const total = Math.round(seconds);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
 
 function hasValidMetadata(duration: number) {
   return Number.isFinite(duration) && duration > 0;
@@ -12,6 +32,9 @@ function hasValidMetadata(duration: number) {
  * a 'seeked' event with real dimensions populated).
  */
 export async function readVideoMetadata(file: File): Promise<VideoFile> {
+  if (file.size > MAX_SOURCE_BYTES) {
+    throw new ClipRejectedError('too_large', `This file is ${Math.ceil(file.size / (1024 * 1024))} MB. Rampcut opens files up to 100 MB. Export a shorter or 1080p copy from your phone or video app, then choose that.`);
+  }
   const fingerprint=await fingerprintFile(file);
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
@@ -40,7 +63,16 @@ export async function readVideoMetadata(file: File): Promise<VideoFile> {
       const height   = video.videoHeight;
       done = true;
       cleanup();
-      if(duration>30||width<2||height<2){URL.revokeObjectURL(url);reject(new Error('Use a video up to 30 seconds with a decodable video track.'));return;}
+      if (width < 2 || height < 2) {
+        URL.revokeObjectURL(url);
+        reject(new ClipRejectedError('unreadable', 'No video track could be decoded from this file. Try an H.264 MP4 or a WebM file, or choose a different video.', duration));
+        return;
+      }
+      if (duration > MAX_SOURCE_SECONDS) {
+        URL.revokeObjectURL(url);
+        reject(new ClipRejectedError('too_long', `This video is ${describeLength(duration)} long. Rampcut opens videos up to ${MAX_SOURCE_SECONDS / 60} minutes. Trim it first, then choose the shorter file.`, duration));
+        return;
+      }
       resolve({ name: file.name, url, duration, width, height, size: file.size, fingerprint, lastModified:file.lastModified });
     };
 
@@ -72,7 +104,7 @@ export async function readVideoMetadata(file: File): Promise<VideoFile> {
       done = true;
       cleanup();
       URL.revokeObjectURL(url);
-      reject(new Error("This video couldn't be read. The file may be damaged, or it uses a codec this browser can't decode. Try re-exporting it as an H.264 MP4, or choose a different file."));
+      reject(new ClipRejectedError('unreadable', "This video couldn't be read. The file may be damaged, or it uses a codec this browser can't decode. Try re-exporting it as an H.264 MP4, or choose a different file."));
     };
 
     const timeout = setTimeout(() => {
@@ -84,7 +116,7 @@ export async function readVideoMetadata(file: File): Promise<VideoFile> {
       done = true;
       cleanup();
       URL.revokeObjectURL(url);
-      reject(new Error('No video track could be decoded from this file. Try an H.264 MP4 or a WebM file, or choose a different video.'));
+      reject(new ClipRejectedError('unreadable', 'No video track could be decoded from this file. Try an H.264 MP4 or a WebM file, or choose a different video.'));
     }, 8000);
 
     video.addEventListener('loadedmetadata', onMetadata);

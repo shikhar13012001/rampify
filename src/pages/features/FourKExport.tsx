@@ -46,7 +46,7 @@ export function FourKExportFeature() {
       </FeatureSection>
       <FeatureSection heading="Limits">
         <ul>
-          <li>Clips up to 30 seconds and 100 MB. A slowed clip can run to 120 seconds.</li>
+          <li>You edit up to 30 seconds of each clip, from files up to 100 MB. A slowed clip can run to 120 seconds.</li>
           <li>4K and <Link to="/features/ai-slow-motion">AI slow motion</Link> can't share an export.</li>
         </ul>
       </FeatureSection>

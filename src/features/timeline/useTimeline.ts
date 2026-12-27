@@ -49,6 +49,9 @@ function speedColor(speed: number): string {
 
 // ─── Public types ────────────────────────────────────────────────────────────
 export interface TimelineOptions {
+  /** Source second at the left edge. 0 unless a long clip is zoomed to its section. */
+  start: number;
+  /** Seconds shown across the full width. */
   duration: number;
   segments: Segment[];
   playheadTime: number;
@@ -74,21 +77,21 @@ export interface TimelineHelpers {
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 export function useTimeline(
   canvasRef: RefObject<HTMLCanvasElement | null>,
-  { duration, segments, playheadTime, selectedSegmentId, width, beatMarkers, isPro, ofEnabled, waveform }: TimelineOptions
+  { start, duration, segments, playheadTime, selectedSegmentId, width, beatMarkers, isPro, ofEnabled, waveform }: TimelineOptions
 ): TimelineHelpers {
 
   // Coordinate helpers are pure math — recreate whenever duration/width change.
   const timeToX = useCallback(
-    (t: number) => (duration > 0 && width > 0 ? (t / duration) * width : 0),
-    [duration, width]
+    (t: number) => (duration > 0 && width > 0 ? ((t - start) / duration) * width : 0),
+    [start, duration, width]
   );
 
   const xToTime = useCallback(
     (x: number) =>
       duration > 0 && width > 0
-        ? Math.max(0, Math.min(duration, (x / width) * duration))
-        : 0,
-    [duration, width]
+        ? start + Math.max(0, Math.min(duration, (x / width) * duration))
+        : start,
+    [start, duration, width]
   );
 
   const segmentAtX = useCallback(
@@ -187,8 +190,8 @@ export function useTimeline(
     const segH = TRACK_H - segPad * 2;
 
     for (const seg of segments) {
-      const x1 = (seg.startTime / duration) * W;
-      const x2 = (seg.endTime / duration) * W;
+      const x1 = ((seg.startTime - start) / duration) * W;
+      const x2 = ((seg.endTime - start) / duration) * W;
       const sw = Math.max(x2 - x1, 2);
       const speed = averageSpeed(seg.curve);
       const steady = seg.curve.points.every((p) => p.speed === seg.curve.points[0].speed);
@@ -269,8 +272,8 @@ export function useTimeline(
       ctx.strokeStyle = 'rgba(255, 77, 139, 0.7)';
       ctx.lineWidth   = 0.5;
       for (const t of beatMarkers) {
-        if (t < 0 || t > duration) continue;
-        const bx = Math.round((t / duration) * W) + 0.5;
+        if (t < start || t > start + duration) continue;
+        const bx = Math.round(((t - start) / duration) * W) + 0.5;
         ctx.beginPath();
         ctx.moveTo(bx, waveY);
         ctx.lineTo(bx, H);
@@ -281,7 +284,7 @@ export function useTimeline(
 
     // ── 8. Playhead — Clay pink ────────────────────────────────────────
     const px = Number.isFinite(playheadTime / duration)
-      ? (playheadTime / duration) * W
+      ? ((playheadTime - start) / duration) * W
       : 0;
 
     // Soft glow behind the line
@@ -310,7 +313,7 @@ export function useTimeline(
     ctx.fill();
 
     ctx.restore();
-  }, [canvasRef, duration, segments, playheadTime, selectedSegmentId, width, beatMarkers, isPro, ofEnabled, waveform]);
+  }, [canvasRef, start, duration, segments, playheadTime, selectedSegmentId, width, beatMarkers, isPro, ofEnabled, waveform]);
 
   return { timeToX, xToTime, segmentAtX, isNearPlayhead };
 }

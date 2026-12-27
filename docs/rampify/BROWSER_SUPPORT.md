@@ -35,7 +35,7 @@ fails on silent failure, decode errors or uncaught page errors.
 | Limit | Value | Where |
 |---|---|---|
 | Input formats | MP4, MOV, WebM (by type/extension) | `src/lib/videoMetadata.ts` |
-| Clip length | **≤ 30 seconds** (longer → "Use a video up to 30 seconds…") | `videoMetadata.ts`; `test/browser/media-edge.mjs` |
+| Clip length | Files **≤ 10 minutes**; **≤ 30 seconds** of each is edited (longer files open the section picker) | `videoMetadata.ts`; `test/browser/media-edge.mjs` |
 | Output | H.264 MP4, source geometry preserved (a 1280×720 clip exports 1280×720) | validated by `media-edge.mjs` |
 | Audio | preserved; a silent input still produces a valid file | `media-edge.mjs` |
 | Free tier | 3 exports/month, server-enforced | `api/record-export.ts` |
@@ -56,4 +56,4 @@ A/V duration agreement, aspect ratio):
 * Earlier harness stages: portrait, 60 fps, odd size, VFR, trimmed, multi-clip, variant queue, recovered export.
 
 **Not covered:** very large source files, 4K export timing on weak hardware, memory exhaustion
-(only classified/guided), long-form clips (blocked by the 30 s limit).
+(only classified/guided), long-form exports (at most 30 s of a clip is edited).

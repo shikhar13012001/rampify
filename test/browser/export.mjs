@@ -13,6 +13,9 @@ const artifacts=resolve('test/skyvern/artifacts');mkdirSync(artifacts,{recursive
 const browser=await playwright.chromium.launch({headless:!process.argv.includes('--headed')});
 const context=await browser.newContext({acceptDownloads:true,viewport:{width:1440,height:1000}});
 const page=await context.newPage();page.setDefaultTimeout(120000);page.setDefaultNavigationTimeout(120000);const errors=[];
+// Expected lengths come from the demo file itself (?demo=1 opens the first clip in src/content/demoClips.ts).
+const sourceProbe=spawnSync('ffprobe',['-v','error','-show_entries','format=duration','-of','csv=p=0',resolve('public/demo/punch.mp4')],{encoding:'utf8',windowsHide:true});
+const source=Number(sourceProbe.stdout);if(!(source>0))throw new Error(`Cannot read the demo clip: ${sourceProbe.stderr}`);
 page.on('requestfailed',r=>console.error('Request failed:',r.url().split('?')[0],r.failure()?.errorText));
 page.on('console',m=>{if(m.type()==='error')console.error('Browser:',m.text().slice(0,300));});
 if(process.argv.includes('--emulator'))await page.addInitScript('window.__RAMPCUT_EMULATOR_TEST__ = true;');
@@ -32,7 +35,7 @@ try {
   await page.getByRole('button',{name:'Flat (1×)',exact:true}).click();
  }
  if(process.argv.includes('--trimmed')) {
-  await page.evaluate(()=>{const store=window.__rampcutStore,s=store.getState(),p=s.project;const span=(id,startTime,endTime,speed)=>({id,startTime,endTime,curve:{type:'linear',points:[{time:0,speed},{time:1,speed}]}});s.setProject({...p,segments:[span('first',1,3,2),span('second',4,6,.5)]});});
+  await page.evaluate((d)=>{const store=window.__rampcutStore,s=store.getState(),p=s.project;const span=(id,startTime,endTime,speed)=>({id,startTime,endTime,curve:{type:'linear',points:[{time:0,speed},{time:1,speed}]}});s.setProject({...p,segments:[span('first',d*.1,d*.4,2),span('second',d*.6,d*.9,.5)]});},source);
  }
  await page.getByTitle('Export video (Ctrl+E)').click();
  const downloadPromise=page.waitForEvent('download',{timeout:120000});
@@ -41,7 +44,7 @@ try {
  const probe=spawnSync('ffprobe',['-v','error','-show_streams','-show_format','-of','json',output],{encoding:'utf8',windowsHide:true,timeout:30000});
  if(probe.status!==0)throw new Error(`ffprobe: ${probe.stderr}`);
  const metadata=JSON.parse(probe.stdout);const duration=Number(metadata.format.duration);
- const expected=process.argv.includes('--trimmed')?5:6;
+ const expected=process.argv.includes('--trimmed')?source*.3/2+source*.3/.5:source;
  if(Math.abs(duration-expected)>.1)throw new Error(`Expected ${expected}s output; got ${duration}`);
  const decode=spawnSync('ffmpeg',['-v','error','-i',output,'-f','null','-'],{encoding:'utf8',windowsHide:true,timeout:60000});
  if(decode.status!==0||errors.length)throw new Error(`Decode/page failure: ${decode.stderr} ${errors.join('; ')}`);

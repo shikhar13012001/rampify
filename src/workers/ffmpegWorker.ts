@@ -1,9 +1,10 @@
 import {buildSoundtrackFilter} from '@/lib/soundtrack';
 import type {Soundtrack} from '@/types/editor';
-import { buildTimelineFilters } from '@/lib/renderFilters';
+import { buildTimelineFilters, seekInput } from '@/lib/renderFilters';
 import type { Segment, AudioSettings } from '@/types/editor';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile, toBlobURL } from '@ffmpeg/util';
+import { withTimeout } from '@/lib/withTimeout';
 // ?url tells Vite to emit these as same-origin assets (no CDN / no COEP issues).
 // @ffmpeg/core exports: '.' → ffmpeg-core.js, './wasm' → ffmpeg-core.wasm
 import coreJsURL   from '@ffmpeg/core?url';
@@ -121,6 +122,10 @@ ffmpeg.on('log', ({ message }) => {
   if (recentLogs.length > 40) recentLogs.shift();
 });
 
+// Covers starting the engine only. Its 30 MB download happens before this and has no limit,
+// because a slow connection is not a failure.
+const ENGINE_START_LIMIT_MS = 45_000;
+
 async function loadFFmpeg() {
   if (ffmpeg.loaded) return;
   // @ffmpeg/ffmpeg's internal loader resolves coreURL/wasmURL with no base
@@ -149,7 +154,18 @@ async function loadFFmpeg() {
     toBlobURL(absoluteCoreURL, 'text/javascript'),
     toBlobURL(absoluteWasmURL, 'application/wasm'),
   ]);
-  await ffmpeg.load({ coreURL: blobCoreURL, wasmURL: blobWasmURL });
+  try {
+    // FFmpeg.load() runs a worker of its own and never listens for that worker's errors, so if the
+    // script fails to load the promise stays pending and the export sits at 0% for good.
+    await withTimeout(
+      ffmpeg.load({ coreURL: blobCoreURL, wasmURL: blobWasmURL }),
+      ENGINE_START_LIMIT_MS,
+      `The video engine did not start within ${ENGINE_START_LIMIT_MS / 1000} s`,
+    );
+  } catch (err) {
+    ffmpeg.terminate(); // so that "Try again" starts a new inner worker
+    throw err;
+  }
 }
 
 // Fallback used only if the input has no parseable audio stream info (e.g. no
@@ -247,10 +263,11 @@ self.onmessage = async (e: MessageEvent<InboundMsg>) => {
         await ffmpeg.writeFile('ai-list.txt',new TextEncoder().encode(aiParts.map(name=>`file '${name}'`).join('\n')));
         if(await ffmpeg.exec(['-f','concat','-safe','0','-i','ai-list.txt','-c','copy','-y','ai-video.mp4'])!==0)throw new Error('AI concatenation failed.');
         await ffmpeg.writeFile('input.mp4',await fetchFile(msg.videoUrl));await probeAudioSampleRate();
-        const rendered=buildTimelineFilters({file:{...msg.sourceFile,url:msg.videoUrl,name:'input.mp4'},segments:msg.segments},msg.audioSettings,{hasAudio:/Audio:/.test(recentLogs.join('\n'))});
+        const source=seekInput(msg.segments,msg.sourceFile.duration);
+        const rendered=buildTimelineFilters({file:{...msg.sourceFile,duration:source.duration,url:msg.videoUrl,name:'input.mp4'},segments:source.segments},msg.audioSettings,{hasAudio:/Audio:/.test(recentLogs.join('\n'))});
         if(msg.captionsSrt)await writeCaptions(msg.captionsSrt);
         const graph=rendered.graph+';[video]nullsink;[1:v]'+(msg.postFilter?msg.postFilter+',':'')+'setsar=1[aiVideo]';
-        const code=await ffmpeg.exec(['-i','input.mp4','-i','ai-video.mp4','-filter_complex',graph,'-map','[aiVideo]','-map','[audio]','-t',String(rendered.duration),'-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p','-c:a','aac','-ar','48000','-ac','2','-movflags','+faststart','-y','ai-output.mp4']);
+        const code=await ffmpeg.exec([...source.args,'-i','input.mp4','-i','ai-video.mp4','-filter_complex',graph,'-map','[aiVideo]','-map','[audio]','-t',String(rendered.duration),'-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p','-c:a','aac','-ar','48000','-ac','2','-movflags','+faststart','-y','ai-output.mp4']);
         if(code!==0)throw new Error('AI audio/effects composition failed.');
         const data=await ffmpeg.readFile('ai-output.mp4'),bytes=(data as Uint8Array).slice();
         postJobResult({type:'done',buffer:bytes.buffer},[bytes.buffer]);
@@ -449,8 +466,9 @@ self.onmessage = async (e: MessageEvent<InboundMsg>) => {
       if (msg.segments && msg.sourceFile && frameFiles.length===0) {
         await probeAudioSampleRate();
         const hasAudio=/Audio:/.test(recentLogs.join('\n'));
-        const rendered=buildTimelineFilters({file:{...msg.sourceFile,name:'input.mp4',url:msg.videoUrl},segments:msg.segments},msg.audioSettings??{preservePitch:msg.preservePitch},{hasAudio,postFilter:postFilterChain??undefined,blurFrames});
-        args=['-i','input.mp4'];
+        const source=seekInput(msg.segments,msg.sourceFile.duration);
+        const rendered=buildTimelineFilters({file:{...msg.sourceFile,duration:source.duration,name:'input.mp4',url:msg.videoUrl},segments:source.segments},msg.audioSettings??{preservePitch:msg.preservePitch},{hasAudio,postFilter:postFilterChain??undefined,blurFrames});
+        args=[...source.args,'-i','input.mp4'];
         for(const frame of blurFrames)args.push('-loop','1','-i',frame.filename);
         args.push('-filter_complex',rendered.graph,'-map','[video]','-map','[audio]','-t',String(rendered.duration));
         af=null;

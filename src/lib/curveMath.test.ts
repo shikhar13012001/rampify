@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import {
   averageSpeed,
+  buildSegments,
   interpolateSpeed,
   curveToFFmpegFilter,
   remapTime,
   getSpeedAtTime,
 } from './curveMath';
+import { CURVES } from '@/content/curves.mjs';
 import type { SpeedCurve } from '@/types/editor';
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
@@ -303,5 +305,22 @@ describe('curveToFFmpegFilter', () => {
 
   it('filter is a non-empty string', () => {
     expect(curveToFFmpegFilter(flat, 10).length).toBeGreaterThan(10);
+  });
+});
+
+describe('smooth presets on real clip lengths', () => {
+  /** Midpoint sum of 1/speed: what the drawn curve says the output length is. */
+  const drawnLength = (curve: SpeedCurve, duration: number) => {
+    const steps = 20000;
+    let total = 0;
+    for (let i = 0; i < steps; i++) total += 1 / interpolateSpeed(curve, (i + 0.5) / steps);
+    return (total * duration) / steps;
+  };
+
+  it.each(CURVES.map(({ presetId, type, points }) => [presetId, { type, points }] as const))('%s keeps the drawn timing from 1 to 30 seconds', (_id, curve) => {
+    for (const duration of [1, 6, 15, 30]) {
+      expect(buildSegments(curve, duration).length).toBeLessThan(1024);
+      if (curve.type === 'bezier') expect(Math.abs(remapTime(curve, duration, duration) - drawnLength(curve, duration))).toBeLessThan(0.008);
+    }
   });
 });

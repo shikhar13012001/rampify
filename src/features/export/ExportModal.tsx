@@ -14,6 +14,9 @@ import {
   shouldRecordExport,
 } from '@/lib/exportLimits';
 import { trackEvent } from '@/lib/analytics';
+import { SignInButton } from '@/lib/auth';
+import { keptSeconds } from '@/lib/clipSection';
+import { requestFeedback } from '@/lib/feedback';
 import type { ExportEventContext } from '@/lib/exportAnalytics';
 import { createExportAttempt, nextRetryChain, type ExportAttempt } from '@/lib/exportAttempt';
 import { classifyExportFailure, durationBucket, fileSizeBucket, type ExportFailure } from '@/lib/exportFailure';
@@ -130,9 +133,10 @@ export function ExportModal({ onClose }: ExportModalProps) {
         previous ? { exportId: previous.exportId, outcome: previous.outcome, attempt: attemptNumberRef.current } : null,
       );
       attemptNumberRef.current = chain.attempt;
+      // What is being rendered, not the length of the source files.
       const totalDuration = clips.length > 1
-        ? clips.reduce((sum, clip) => sum + (clip.file.duration || 0), 0)
-        : project?.file.duration;
+        ? clips.reduce((sum, clip) => sum + keptSeconds(clip.segments), 0)
+        : project ? keptSeconds(project.segments) : undefined;
       return {
         exportId,
         tier,
@@ -181,6 +185,32 @@ export function ExportModal({ onClose }: ExportModalProps) {
   // sections — the designed cloud-export path was never built a working
   // backend, so this modal no longer attempts it and blocks upfront instead).
   const unsupportedCombo = useMemo(() => isUnsupportedCombination(entitlementCtx), [entitlementCtx]);
+  // Signing in from this window changes the allowance while it is open.
+  useEffect(() => useEditorStore.subscribe(() => setRemaining(getRemainingExports())), []);
+
+  const guestNeedsSignIn = tier === 'guest' && (!GUEST_EXPERIMENT.enabled || !!blockedReason || remaining <= 0);
+  const exportState = !capabilities.supported ? 'browser'
+    : unsupportedCombo ? 'combination'
+    : guestNeedsSignIn ? 'sign_in'
+    : blockedReason ? 'upgrade'
+    : tier === 'free' && remaining <= 0 ? 'quota'
+    : 'ready';
+  const openedRef = useRef(false);
+  useEffect(() => {
+    if (openedRef.current) return;
+    openedRef.current = true;
+    trackEvent({ name: 'export_opened', props: { tier, exportState } });
+  }, [tier, exportState]);
+
+  // Closing without ever starting is its own outcome: exports that did start
+  // already end in completed, failed or cancelled.
+  const close = useCallback(() => {
+    if (!attemptRef.current) {
+      trackEvent({ name: 'export_closed', props: { tier, exportState } });
+      requestFeedback('export');
+    }
+    onClose();
+  }, [onClose, tier, exportState]);
 
   // Detect OF mode: enabled + project has at least one slow segment.
   const useOFPipeline = useMemo(
@@ -213,7 +243,7 @@ export function ExportModal({ onClose }: ExportModalProps) {
           // No upgrade to sell a guest — the blocker is "sign in", not "pay".
           return;
         }
-        useEditorStore.getState().setUpgradeModalOpen(true);
+        useEditorStore.getState().setUpgradeModalOpen(true, 'export');
         return;
       }
 
@@ -398,11 +428,11 @@ export function ExportModal({ onClose }: ExportModalProps) {
   }, []);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && phase !== 'processing') onClose();
+      if (event.key === 'Escape' && phase !== 'processing') close();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [phase, onClose]);
+  }, [phase, close]);
 
   const secondsRemaining = estimateTimeRemaining(progress, startedAt, blurSettings.enabled);
   const progressLabel = phase === 'done'
@@ -419,7 +449,7 @@ export function ExportModal({ onClose }: ExportModalProps) {
     <div
       onClick={(event) => {
         if (event.target === event.currentTarget && phase !== 'processing') {
-          onClose();
+          close();
         }
       }}
         style={{
@@ -470,7 +500,7 @@ export function ExportModal({ onClose }: ExportModalProps) {
             </div>
             <button
               type="button"
-              onClick={phase === 'processing' ? cancel : onClose}
+              onClick={phase === 'processing' ? cancel : close}
               style={{
                 background: 'rgba(10,10,10,0.04)',
                 border: '1px solid rgba(10,10,10,0.06)',
@@ -759,26 +789,36 @@ export function ExportModal({ onClose }: ExportModalProps) {
             </div>
           )}
 
+          {phase === 'done' && tier === 'guest' && remaining <= 0 && (
+            <div className="export-signin">
+              <p>That was your export without an account. Sign in for {SIGNED_IN_FREE_LIMIT} exports a month, free.</p>
+              <SignInButton />
+            </div>
+          )}
+
+          {phase === 'idle' && guestNeedsSignIn && !blockedReason && GUEST_EXPERIMENT.enabled && (
+            <Banner tone="info">
+              You've used your export without an account. Sign in for {SIGNED_IN_FREE_LIMIT} exports a month, free.
+            </Banner>
+          )}
+
           {/* Actions */}
           <div style={{ display: 'flex', gap: 8, marginTop: 2 }}>
             {phase === 'idle' && (() => {
-              const guestNeedsSignIn = tier === 'guest' && !GUEST_EXPERIMENT.enabled;
-              const disabled = !capabilities.supported || unsupportedCombo || guestNeedsSignIn;
+              const disabled = !capabilities.supported || unsupportedCombo;
               const label = !capabilities.supported
                 ? 'Not supported'
                 : unsupportedCombo
                   ? 'Not supported'
-                  : guestNeedsSignIn
-                    ? 'Sign in to export'
-                    : blockedReason
-                      ? (tier === 'guest' ? 'Sign in to export' : 'Upgrade to export')
-                      : 'Start export';
+                  : blockedReason
+                    ? 'Upgrade to export'
+                    : 'Start export';
               return (
                 <>
-                  <button type="button" onClick={onClose} style={ghostBtn}>
+                  <button type="button" onClick={close} style={ghostBtn}>
                     Close
                   </button>
-                  <button
+                  {exportState === 'sign_in' ? <SignInButton /> : <button
                     type="button"
                     onClick={disabled ? undefined : startExport}
                     disabled={disabled}
@@ -790,7 +830,7 @@ export function ExportModal({ onClose }: ExportModalProps) {
                       <line x1="12" y1="15" x2="12" y2="3" />
                     </svg>
                     {label}
-                  </button>
+                  </button>}
                 </>
               );
             })()}

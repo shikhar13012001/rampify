@@ -20,7 +20,8 @@ const SECTIONS = [
       'Account: when you sign in with Google, Firebase Authentication receives and stores your email address, name, profile photo link and a user ID. Rampcut\'s own database refers to you by that user ID.',
       'Billing: if you buy Pro, we store your Dodo Payments customer ID, your plan, when it ends, and a record of each payment, refund and subscription change. We never receive your card or UPI details.',
       'Exports: when you export while signed in, we store the time, a random export ID and your total for the month. If you export without an account, your browser does the counting.',
-      'Analytics: page views and editor events, such as opening a clip, starting an export or an export failing. Each event carries a random browser ID, a session ID, the page, your browser and device type, and the site or campaign that sent you. Clip events add the length, dimensions and size of the file, not its name.',
+      'Analytics: page views and editor events, such as opening a clip, starting an export or an export failing. Each event carries a random browser ID, a session ID, the page, your browser and device type, and the site or campaign that sent you. Clip events add the length, dimensions, type and size of the file, not its name. We record these for files the editor turns away too.',
+      'Analytics about your edit: which part of a long clip you chose (start and length), which preset you picked, which button opened the upgrade window, and your answer if you tap one of our one-question prompts.',
       'Analytics while signed in: events carry your user ID, so they are linked to your account.',
       'Abuse limits: we turn your IP address into a scrambled code to limit how many requests one connection can make. Our database never stores the address itself.',
     ],
@@ -87,7 +88,7 @@ export function Privacy() {
       title="Rampcut Privacy Policy: What We Collect and Keep"
       description="What Rampcut collects when you edit, sign in or pay, how long it is kept, how to turn analytics off, and why your video never leaves your device."
       h1="Privacy Policy"
-      intro="Last updated December 24, 2026"
+      intro="Last updated December 27, 2026"
     >
       <section style={{ padding: '0 24px 80px' }}>
         <div className="site-text clay-body site-prose is-legal">

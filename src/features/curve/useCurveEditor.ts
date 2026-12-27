@@ -299,6 +299,9 @@ export function useCurveEditor(
     });
     onChange({ ...curve, points: newPoints }, drag.recorded);
     drag.recorded = true;
+    // A drag is not the first half of a double press. Without this, grabbing a
+    // point again right after moving it deleted the point.
+    lastPressRef.current.time = 0;
   }, [curve, coords, hitTest, onChange]);
 
   const onPointerUp = useCallback(() => {

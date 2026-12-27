@@ -1,8 +1,13 @@
 import {decodeToMonoPCM} from '@/lib/audioDecode';
 import {audioEnvelope} from '@/lib/audioTimeline';
-import { useRef, useState, useEffect, useCallback } from 'react';
+import { useRef, useState, useEffect, useCallback, useMemo } from 'react';
+import { visibleRange } from '@/lib/clipSection';
 import { useEditorStore } from '@/store/editorStore';
 import { useTimeline, RULER_H, TIMELINE_CSS_H } from './useTimeline';
+
+/** Bars across the timeline, and enough of them for a 30 s section of a 10-minute source. */
+const WAVEFORM_BINS_PER_SECOND = 24;
+const waveformBins = (seconds: number) => Math.max(1024, Math.min(16384, Math.ceil(seconds * WAVEFORM_BINS_PER_SECOND)));
 
 interface ContextMenu {
   /** Viewport coordinates for positioning */
@@ -32,7 +37,7 @@ export function Timeline() {
     const decode=async()=>{try {
       if(!sourceFile)return new Float32Array(0);
       const blob=await fetch(sourceFile.url).then(r=>r.blob());
-      const {mono}=await decodeToMonoPCM(new File([blob],sourceFile.name));return audioEnvelope(mono,1024);
+      const {mono}=await decodeToMonoPCM(new File([blob],sourceFile.name));return audioEnvelope(mono,waveformBins(sourceFile.duration));
     }catch{return new Float32Array(0);}};
     void decode().then(value=>{if(!cancelled)setWaveform(value);});return()=>{cancelled=true;};
   },[sourceFile]);
@@ -55,17 +60,25 @@ export function Timeline() {
     return () => ro.disconnect();
   }, []);
 
-  const duration = project?.file.duration ?? 0;
+  const sourceDuration = project?.file.duration ?? 0;
   const segments = project?.segments ?? [];
+  const range = project ? visibleRange(sourceDuration, segments) : { start: 0, end: 0 };
+  const visibleWaveform = useMemo(() => {
+    if (waveform.length === 0 || sourceDuration <= 0) return waveform;
+    const from = Math.floor((range.start / sourceDuration) * waveform.length);
+    const to = Math.max(from + 1, Math.ceil((range.end / sourceDuration) * waveform.length));
+    return waveform.subarray(from, to);
+  }, [waveform, sourceDuration, range.start, range.end]);
 
   const { xToTime, segmentAtX, isNearPlayhead } = useTimeline(canvasRef, {
-    duration,
+    start: range.start,
+    duration: range.end - range.start,
     segments,
     playheadTime,
     selectedSegmentId: selectedId,
     width: containerWidth,
     beatMarkers,
-    waveform,
+    waveform: visibleWaveform,
     isPro,
     ofEnabled,
   });

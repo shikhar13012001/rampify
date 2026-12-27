@@ -3172,3 +3172,37 @@ Owner asked me to configure Firebase myself. Using the owner's logged-in Firebas
 - **Rollback:** revert the merge commit.
 - **Open for the owner:** demo footage marks (glove logo, jersey); the Terms promise 30 days' email notice of material changes
   and nothing in the code sends email; the Google sign-in tag's inline `onerror` would be blocked if the CSP is enforced.
+
+## 2026-12-27 - Long clips, preset export failures, funnel events, SEO copy (branch `feat/upload-to-export`, for owner review)
+
+- **Live bug fixed:** smooth presets failed on ordinary clip lengths ("Curve exceeds the supported timing complexity"): Bullet
+  Time from 10 s, Heartbeat from 6 s, Timelapse from 20 s, Hero Moment at 30 s (lengths tested: 3, 6, 10, 15, 20, 30 s).
+  Confirmed on the production site with Bullet Time on a 12 s clip. Cause: a timing tolerance of 0.1 ms. It is now a quarter of a
+  frame, and measured error stays within that.
+- **Timing fixed:** Montage, Impact Drop, Timelapse and Drift In came out at the wrong length (Montage: about 1.1 s off on 30 s),
+  because a stretch with equal speed at its start, middle and end was read as flat.
+- **Sound:** very short pieces, and sound tracks that end before the video, could stop an export. Reproduced in desktop FFmpeg 7.1
+  only; not observed in the browser build.
+- **Long clips:** files up to 10 minutes and 100 MB open. A picker chooses up to 30 s. FFmpeg now seeks to the section, and a test
+  shows the frames are identical to an unseeked export. AI slow motion: up to 10 s of a clip.
+- **First edit:** a new clip opens with Hero Moment and a one-click way back to normal speed.
+- **Funnel events:** `clip_rejected`, `clip_trimmed`, `preset_applied`, `export_opened`, `export_closed`, `feedback_given`, plus
+  `upgrade_viewed.source`. No names or free text. Privacy page updated in the same change.
+- **Guests:** a finished or blocked guest export now shows a working Google sign-in button.
+- **Navigation:** links to a section of a page scroll to it; pages open at the top; leaving the editor for the site restores the
+  canonical and robots tags.
+- **SEO:** "speed curve" and "velocity edit" wording on the speed ramp, curves, beat sync and home pages; answers and steps for
+  Jump Cut and Timelapse. The Search Console export (to 25 Dec) is nearly all pre-rebuild data: compare again about 28 days on.
+- **Changed with care:** export engine (input seek, sound pieces) and curve maths. **Untouched:** sign-in, payments, prices,
+  export limits, response headers.
+- **Silent export hang fixed:** the FFmpeg wrapper ignores errors from its inner worker, so a script that failed to load left the
+  export at 0% with no message. It now stops after 45 s with "Try again". Reproduced by blocking that script; retry then exports.
+- **Not explained:** in the browser suite's Chromium demo check, 1 run hung for 300 s with no message, and 1 of 15 repeats showed
+  an error while the demo clip was opening (text not recorded). The inner-worker gap fits the hang but is not proven to be its
+  cause. Neither came back in 14 more repeats of that check or 260 scripted demo exports. `compat.mjs` now saves the message,
+  dialog and log of any run that does not export.
+- **Checks:** 818 unit tests, lint, types, build, and the full real-browser suite. `export.mjs` had expected the old 6 s demo clip;
+  it now measures the clip.
+- **Rollback:** revert the merge commit. Saved projects stay readable.
+- **Decided by the owner (27 Dec):** no free export of Pro features.
+- **Open owner decision:** a simple speed changer page (competitive research, 27 Dec).

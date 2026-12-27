@@ -259,8 +259,11 @@ do a test-mode checkout → cancel → portal run before enabling live mode.
 - **Export lifecycle** (`exportAttempt.ts`): exactly one terminal event per `exportId`
   (completed / failed / cancelled), including modal-close/page-hide (`reason: 'abandoned'`).
   A retry after a failure gets a new `exportId` plus `retryOfExportId` and `attempt`.
+- **Engine start** has a 45 s limit (`ffmpegWorker.ts`): `FFmpeg.load()` never reports errors from its own worker.
 - **Failures** (`exportFailure.ts`): one classifier drives both the user message and the
   event (`stage`, `errorCode`, `retryable`). Add a row to its test table for any new failure.
+- **Funnel detail**: `clip_rejected`, `clip_trimmed`, `preset_applied` (`source`: starter/panel/strip), `export_opened` /
+  `export_closed` (`exportState`), `upgrade_viewed.source`, `feedback_given` (fixed answers, once per visit).
 - **Errors**: `globalErrors.ts` reports uncaught errors/rejections as `ui_error`
   (error class only, ≤5 per page load). No third-party monitor is installed.
 - New props must be added to BOTH `src/lib/analytics.ts` types and the strict server schema
@@ -304,7 +307,8 @@ do a test-mode checkout → cancel → portal run before enabling live mode.
   string on the real app. Enforce only after a preview shows no report-only violations through Google
   sign-in, upgrade and captions. Workers take CSP from their own response (FFmpeg WASM compiles in one).
 - **Browser support** (verified, Windows headless): Chromium and Firefox export; WebKit/Safari/iOS cannot
-  cross-origin isolate and are blocked with an explanation. Clips are limited to 30 s. Details in
+  cross-origin isolate and are blocked with an explanation. Source files go up to 10 min / 100 MB; at most 30 s of each is
+  edited (`src/lib/clipSection.ts`, `SectionPicker.tsx`). Details in
   `docs/rampify/BROWSER_SUPPORT.md`.
 - **Real-browser harness** `node test/browser/run.mjs` (local emulators, ~10 min). Focused stages:
   `--identity-only`, `--media-edge-only`, `--compat-only`, `--csp-only`, `--jobs-only`, `--billing-only`.
@@ -365,6 +369,10 @@ seamless, unlock, game-changer, supercharge, revolutionize, delve.
 **Demo clips.** Sources and licence are in `docs/gsc/DEMO_FOOTAGE.md`; curves are in `src/content/demoClips.ts`. They are
 Bezier with one lowest point and a faster shoulder on each side, because two equal points in a row make the smoothed line
 overshoot. Footage must show recognisable action at real speed, then slowed.
+
+**Curve timing and sound.** A smooth curve is cut into straight pieces within `BEZIER_TIMING_BUDGET_SECONDS`; sound is divided
+separately, because very short pieces give FFmpeg's `atempo` nothing to work with. Every preset must export with sound at 1 s and
+30 s (`test/lib/renderOutput.test.ts`). A new clip opens with the Hero Moment preset.
 
 **Average speed** of a segment is `averageSpeed()` in `curveMath.ts`, not the mean of its points.
 

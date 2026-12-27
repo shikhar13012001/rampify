@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useEditorStore } from '@/store/editorStore';
+import { AppScreenHead } from '@/components/Seo';
 import { getCurrentUserIdToken } from '@/lib/firebase';
 
 const POLL_INTERVAL_MS = 2000;
@@ -154,6 +155,7 @@ export function UpgradeSuccess() {
         padding: 24,
       }}
     >
+      <AppScreenHead title="Upgrade | Rampcut" />
       <div
         style={{
           width: 'min(420px, 100%)',

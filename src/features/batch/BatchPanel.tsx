@@ -1,7 +1,9 @@
 import { useCallback, useRef, useState } from 'react';
 import { useBatchStore } from '@/store/batchStore';
-import { useEditorStore } from '@/store/editorStore';
-import { readVideoMetadata, isAcceptedVideoFile, getRejectedFileMessage } from '@/lib/videoMetadata';
+import { makeDefaultSegment, useEditorStore } from '@/store/editorStore';
+import { MAX_SECTION_SECONDS, needsSection } from '@/lib/clipSection';
+import { trackClipRejected } from '@/lib/clipEvents';
+import { ClipRejectedError, readVideoMetadata, isAcceptedVideoFile, getRejectedFileMessage } from '@/lib/videoMetadata';
 import { formatTime } from '@/features/preview/formatTime';
 import type { ClipStatus } from '@/types/editor';
 
@@ -50,15 +52,21 @@ export function BatchPanel({ onClose }: BatchPanelProps) {
     setLoadError(null);
     for (const file of Array.from(fileList)) {
       if (!isAcceptedVideoFile(file)) {
-        setLoadError(getRejectedFileMessage(file));
+        const message = getRejectedFileMessage(file);
+        trackClipRejected(file, new ClipRejectedError('file_type', message), 'batch');
+        setLoadError(message);
         continue;
       }
       try {
         const videoFile = await readVideoMetadata(file);
         addClip(videoFile, [
-          { id: `seg_${Date.now()}`, startTime: 0, endTime: videoFile.duration, curve: { type: 'linear', points: [{ time: 0, speed: 1 }, { time: 1, speed: 1 }] } },
+          makeDefaultSegment(videoFile.duration),
         ]);
+        if (needsSection(videoFile.duration)) {
+          setLoadError(`${file.name} is longer than ${MAX_SECTION_SECONDS} seconds. Batch uses its first ${MAX_SECTION_SECONDS} seconds. To use another part, open it in the editor.`);
+        }
       } catch (err) {
+        trackClipRejected(file, err, 'batch');
         setLoadError(err instanceof Error ? err.message : `Could not read ${file.name}`);
       }
     }

@@ -59,7 +59,7 @@ describe('/features/speed-ramp — reproducible example (source-level)', () => {
     expect(ffmpegBridgeSrc.toLowerCase()).not.toContain('webm');
     // WebM opens but is never written, so it may only be named beside "open" or "choose".
     expect(speedRampSrc).not.toMatch(/(export|save)[^.;]*WebM/i);
-    expect(speedRampSrc).toContain('exports are MP4');
+    expect(speedRampSrc).toContain('Exports are MP4');
     expect(speedRampSrc.toLowerCase()).not.toContain('vp9');
   });
 

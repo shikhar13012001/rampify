@@ -16,7 +16,13 @@ export const ANALYTICS_EVENT_NAMES = [
   'landing_view',
   'editor_opened',
   'clip_loaded',
+  'clip_rejected',
+  'clip_trimmed',
+  'preset_applied',
   'curve_changed',
+  'export_opened',
+  'export_closed',
+  'feedback_given',
   'export_started',
   'export_render_completed',
   'export_failed',
@@ -68,6 +74,11 @@ const PropsSchema=z.object({
  attempt:number.int().positive().max(1000).optional(),repeat:z.boolean().optional(),
  source:string.optional(),presetId:string.nullable().optional(),pointCount:number.int().nonnegative().optional(),segmentCount:number.int().nonnegative().optional(),
  isRestoredSession:z.boolean().optional(),durationSec:number.nonnegative().optional(),width:number.nonnegative().optional(),height:number.nonnegative().optional(),sizeMB:number.nonnegative().nullable().optional(),
+ fileKind:z.enum(['mp4','mov','webm','other_video','audio','image','other']).optional(),
+ keptSec:number.nonnegative().optional(),startSec:number.nonnegative().optional(),
+ exportState:z.enum(['ready','sign_in','upgrade','quota','browser','combination']).optional(),
+ // Fixed answers from FeedbackPrompt.tsx. Free text is never accepted.
+ answer:z.enum(['clip_limits','simple_slow_motion','preview_choppy','needs_pro','still_editing','price','try_first','missing_feature','just_looking']).optional(),
  path:string.optional(),referrerHost:string.nullable().optional(),billingPeriod:z.enum(['monthly','annual','founder']).optional(),
 }).strict();
 

@@ -87,7 +87,7 @@ const RULES: Rule[] = [
     },
   },
   {
-    test: has('[loadffmpeg]', 'failed to load', 'coreurl', 'worker error', 'importscripts', 'dynamically imported module', 'loading chunk', 'chunkloaderror', 'failed to construct \'url\'', 'script error'),
+    test: has('[loadffmpeg]', 'video engine did not start', 'failed to load', 'coreurl', 'worker error', 'importscripts', 'dynamically imported module', 'loading chunk', 'chunkloaderror', 'failed to construct \'url\'', 'script error'),
     failure: {
       stage: 'worker_load',
       code: 'worker_load_failed',

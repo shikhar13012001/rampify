@@ -62,7 +62,7 @@ describe('offer simplified around Free and Pro', () => {
 
 describe('the paid conversion path — Pro CTA actually starts checkout', () => {
   it('PricingTable\'s Pro CTA opens the real upgrade flow (store + Dodo checkout), not a dead-end navigation', () => {
-    expect(pricingTableSrc).toContain('setUpgradeModalOpen(true)');
+    expect(pricingTableSrc).toContain("setUpgradeModalOpen(true, 'pricing')");
     // Regression guard: the pre-audit version routed both Free and Pro CTAs
     // to the same generic /editor link, disconnected from the chosen plan.
   });

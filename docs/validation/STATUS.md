@@ -3204,4 +3204,5 @@ Owner asked me to configure Firebase myself. Using the owner's logged-in Firebas
 - **Checks:** 818 unit tests, lint, types, build, and the full real-browser suite. `export.mjs` had expected the old 6 s demo clip;
   it now measures the clip.
 - **Rollback:** revert the merge commit. Saved projects stay readable.
-- **Owner decisions:** a free trial export of a Pro feature; a simple speed changer page (competitive research, 27 Dec).
+- **Decided by the owner (27 Dec):** no free export of Pro features.
+- **Open owner decision:** a simple speed changer page (competitive research, 27 Dec).

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { FeaturePageLayout, FeatureSection } from '@/components/marketing/FeaturePageLayout';
 import { RampPreview } from '@/components/marketing/RampPreview';
 import { SpeedGraph } from '@/components/marketing/SpeedGraph';
+import { CURVES } from '@/content/curves.mjs';
 import { DEMO_CLIPS } from '@/content/demoClips';
 import { heroMoment, bulletTime, montage } from '@/lib/presets';
 import { FREE_BLUR_INTENSITY, GUEST_EXPERIMENT, SIGNED_IN_FREE_LIMIT } from '@/lib/planConfig';
@@ -52,13 +53,13 @@ export function SpeedRampFeature() {
     <FeaturePageLayout
       path="/features/speed-ramp"
       name="Speed ramp"
-      title="Speed Ramp Video Editor: Draw the Curve | Rampcut"
-      description="Set slow and fast points from 0.1× to 10× and export the ramp as an MP4. Start from a preset or the demo clip. Your first export needs no account."
-      h1="Speed ramp a video by drawing its curve"
+      title="Online Speed Ramp Editor: Draw a Speed Curve | Rampcut"
+      description="Draw a speed curve from 0.1× to 10× in your browser and export the ramp as an MP4. Start from a preset or the demo clip. First export needs no account."
+      h1="Speed ramp a video by drawing its speed curve"
       intro="Drag a point down to slow the clip, up to speed it up. The preview follows the line you draw."
       hero={<SpeedRampHero index={index} onPick={setIndex} />}
       primary={{ label: 'Open this ramp in the editor', to: preset ? `/editor?demo=1&p=${preset}` : '/editor?demo=1' }}
-      note="First 1080p export free, no account. Clips up to 30 seconds and 100 MB."
+      note="First 1080p export free, no account. Edit up to 30 seconds of a clip, 100 MB a file."
       faq={FAQ}
       curves={['hero-moment', 'bullet-time', 'whip-pan', 'impact-drop']}
     >
@@ -69,17 +70,26 @@ export function SpeedRampFeature() {
         </p>
       </FeatureSection>
 
+      <FeatureSection heading="What is a speed curve?">
+        <p>
+          A speed curve is a line that sets how fast a clip plays at each moment. Time runs from left to right, and speed runs from
+          bottom to top. A flat line keeps one speed, a dip gives you slow motion, and a peak gives you fast motion.
+        </p>
+        <p>The steepness matters too. A steep drop feels like a hit, and a long slope feels like a glide.</p>
+      </FeatureSection>
+
       <FeatureSection heading="Which online video editor can do speed ramps?">
         <p>
-          Rampcut does speed ramps in Chrome, Edge and Firefox on a computer. You draw the speed as a curve between 0.1× and 10×,
-          preview it, and export an MP4 without uploading the video.
+          Rampcut does speed ramps online, in Chrome, Edge and Firefox on a computer. You draw a speed curve between 0.1× and 10×,
+          preview it, and export an MP4 without uploading the video. You can also start from one
+          of {CURVES.length} <Link to="/curves">speed curve presets</Link>.
         </p>
       </FeatureSection>
 
       <FeatureSection heading="How to speed ramp a clip">
         <h3>Pick the slow moment</h3>
         <ol>
-          <li>Open the <Link to="/editor">editor</Link> and choose an MP4, MOV or WebM.</li>
+          <li>Open the <Link to="/editor">editor</Link> and choose an MP4, MOV or WebM. If it runs past 30 seconds, pick the part to edit.</li>
           <li>Scrub to the frame people should notice: the contact, the peak of the jump, the reveal.</li>
         </ol>
         <h3>Shape the change</h3>
@@ -91,6 +101,16 @@ export function SpeedRampFeature() {
         <ol start={5}>
           <li>Play it through, then click Export. The MP4 saves to your computer.</li>
         </ol>
+      </FeatureSection>
+
+      <FeatureSection heading="How do you make a velocity edit?">
+        <p>
+          A velocity edit is a speed ramp timed to music. The clip slows down on a beat, then rushes to the next one. Start with
+          the <Link to="/curves/double-tap">Double Tap preset</Link>, which drops to 0.25× twice, and drag each slow part onto a beat.
+        </p>
+        <p>
+          <Link to="/features/beat-sync">Beat sync</Link> can mark the beats in your track for free. Pro builds the curve from them.
+        </p>
       </FeatureSection>
 
       <FeatureSection heading="Linear or Bezier?">
@@ -155,7 +175,8 @@ export function SpeedRampFeature() {
 
       <FeatureSection heading="Limits">
         <ul>
-          <li>Each clip can be up to 30 seconds and 100 MB. MP4, MOV and WebM open; exports are MP4.</li>
+          <li>Files can be up to 100 MB and 10 minutes. You edit up to 30 seconds of each one.</li>
+          <li>MP4, MOV and WebM open. Exports are MP4.</li>
           <li>Without an account: {GUEST_EXPERIMENT.allowance} export at 1080p, without motion blur.</li>
           <li>Free account: {SIGNED_IN_FREE_LIMIT} exports a month at 1080p, with {FREE_BLUR_INTENSITY} motion blur.</li>
           <li>Pro: unlimited exports, 4K, every blur setting, beat sync and AI slow motion. 4K and AI slow motion can't be used in the same export.</li>

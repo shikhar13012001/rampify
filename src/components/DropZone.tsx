@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useEditorStore } from '@/store/editorStore';
 import { loadProjectState,readProjectManifest,restoreManifest } from '@/lib/projectPersistence';
-import { readVideoMetadata, isAcceptedVideoFile, getRejectedFileMessage } from '@/lib/videoMetadata';
+import { ClipRejectedError, readVideoMetadata, isAcceptedVideoFile, getRejectedFileMessage } from '@/lib/videoMetadata';
+import { MAX_SECTION_SECONDS, needsSection, visibleRange } from '@/lib/clipSection';
+import { trackClipRejected } from '@/lib/clipEvents';
 import { checkExportCapabilities } from '@/lib/browserCapabilities';
 import { trackEvent } from '@/lib/analytics';
-import { PRESETS } from '@/lib/presets';
+import { PRESETS, STARTER_PRESET_ID } from '@/lib/presets';
 import { findDemoClip } from '@/content/demoClips';
 import { readPendingCurveFromLocation } from '@/lib/curveLink';
-import type { Segment, SpeedCurve } from '@/types/editor';
+import type { Segment, SpeedCurve, VideoFile } from '@/types/editor';
 
 // Resolves a Curve Library preset id (from a `?p=` link) to its curve —
 // module-scope so it has no render dependency and stays stable across
@@ -15,6 +17,20 @@ import type { Segment, SpeedCurve } from '@/types/editor';
 function resolvePresetCurveById(id: string): SpeedCurve | null {
   const preset = PRESETS.find((p) => p.id === id);
   return preset ? preset.curve : null;
+}
+
+function trackOwnClipLoaded(videoFile: VideoFile, isRestoredSession: boolean) {
+  trackEvent({
+    name: 'clip_loaded',
+    props: {
+      source: 'own',
+      isRestoredSession,
+      durationSec: Math.round(videoFile.duration * 10) / 10,
+      width: videoFile.width,
+      height: videoFile.height,
+      sizeMB: videoFile.size != null ? Math.round((videoFile.size / (1024 * 1024)) * 10) / 10 : null,
+    },
+  });
 }
 
 function getSavedFileName(): string | null {
@@ -134,7 +150,9 @@ export function DropZone() {
   const handleFile = useCallback(
     async (file: File) => {
       if (!isAcceptedVideoFile(file)) {
-        setError(getRejectedFileMessage(file));
+        const message = getRejectedFileMessage(file);
+        trackClipRejected(file, new ClipRejectedError('file_type', message), 'upload');
+        setError(message);
         return;
       }
 
@@ -145,7 +163,11 @@ export function DropZone() {
         const videoFile = await readVideoMetadata(file);
         const manifest=readProjectManifest();
         if(manifest&&videoFile.fingerprint&&manifest.clips.some(c=>c.file.fingerprint===videoFile.fingerprint)){
-          const restored=restoreManifest(manifest,videoFile);useEditorStore.setState({...restored,isPlaying:false,playheadTime:0,isDemoProject:false});setIsLoading(false);return;
+          const restored=restoreManifest(manifest,videoFile);
+          const playheadTime=restored.project?visibleRange(restored.project.file.duration,restored.project.segments).start:0;
+          useEditorStore.setState({...restored,isPlaying:false,playheadTime,isDemoProject:false});
+          trackOwnClipLoaded(videoFile,true);
+          return;
         }
         const saved = loadProjectState(videoFile.name, videoFile.duration);
 
@@ -172,32 +194,32 @@ export function DropZone() {
         // clip_loaded — 'own': the drag-drop / file-picker path here and the
         // saved-session restore branch above are both the user's own file.
         // See loadDemoClip() below for the 'demo' counterpart.
-        trackEvent({
-          name: 'clip_loaded',
-          props: {
-            source: 'own',
-            isRestoredSession: !!saved,
-            durationSec: Math.round(videoFile.duration * 10) / 10,
-            width: videoFile.width,
-            height: videoFile.height,
-            sizeMB: videoFile.size != null ? Math.round((videoFile.size / (1024 * 1024)) * 10) / 10 : null,
-          },
-        });
+        trackOwnClipLoaded(videoFile, !!saved);
+        if (!saved && needsSection(videoFile.duration)) useEditorStore.getState().setSectionPickerOpen(true);
 
         // Apply a pending curve link/preset (?c=/?p=) to the first segment of
         // whatever just loaded — the restored-session segments above included.
         // Read the segment id back from the store rather than assuming one,
         // since both branches above create it differently (restored segments
         // keep their saved ids; a fresh project gets one from
-        // makeFullVideoSegment in editorStore.ts).
+        // makeDefaultSegment in editorStore.ts).
         if (pendingCurve) {
           const firstSegment = useEditorStore.getState().project?.segments[0];
           if (firstSegment) {
             useEditorStore.getState().updateSegmentCurve(firstSegment.id, pendingCurve.curve);
             trackEvent({ name: 'curve_link_opened', props: { source: pendingCurve.source, presetId: pendingCurve.presetId } });
           }
+        } else if (!saved) {
+          // A new clip opens with a ramp on it: at a flat 1× the first play
+          // looks the same as the original video.
+          const starter = resolvePresetCurveById(STARTER_PRESET_ID);
+          if (starter) {
+            useEditorStore.getState().applyStarterCurve(starter);
+            trackEvent({ name: 'preset_applied', props: { presetId: STARTER_PRESET_ID, source: 'starter' } });
+          }
         }
       } catch (err) {
+        trackClipRejected(file, err, 'upload');
         setProject(null);
         setError(
           err instanceof Error
@@ -366,7 +388,7 @@ export function DropZone() {
           </p>
 
           <p style={{ margin: 0, fontSize: 14, color: 'var(--color-text-muted)', letterSpacing: '0.01em' }}>
-            MP4, MOV or WebM · up to 30 seconds and 100 MB
+            MP4, MOV or WebM up to 100 MB. Longer than {MAX_SECTION_SECONDS} seconds? You pick the part to edit.
           </p>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 22 }}>

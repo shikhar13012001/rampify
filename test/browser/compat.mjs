@@ -48,6 +48,12 @@ async function probeEngine(name) {
   page.setDefaultTimeout(60000);
   const pageErrors = [];
   page.on('pageerror', (e) => pageErrors.push(e.message));
+  // Kept only when a run does not export: an intermittent failure is useless without its log.
+  const trace = [], opened = Date.now();
+  const note = (line) => { trace.push(`${((Date.now() - opened) / 1000).toFixed(1)}s ${line}`.slice(0, 240)); if (trace.length > 60) trace.shift(); };
+  page.on('console', (m) => note(m.text()));
+  page.on('requestfailed', (r) => note(`request failed: ${r.url()} ${r.failure()?.errorText ?? ''}`));
+  page.on('crash', () => note('page crashed'));
   try {
     await page.goto(`${base}/editor?demo=1`, { waitUntil: 'load' });
     entry.features = await page.evaluate(() => ({
@@ -70,7 +76,8 @@ async function probeEngine(name) {
     }
     if (state !== 'editor') {
       entry.outcome = 'blocked_with_message';
-      entry.message = (await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 220);
+      const shown = await page.getByRole('alert').first().innerText({ timeout: 1000 }).catch(() => page.locator('body').innerText());
+      entry.message = shown.replace(/\s+/g, ' ').slice(0, 400);
       return entry;
     }
     await page.getByRole('button', { name: 'Flat (1×)', exact: true }).click();
@@ -120,6 +127,10 @@ async function probeEngine(name) {
     entry.message = String(error.message).split('\n')[0].slice(0, 200);
   } finally {
     entry.pageErrors = pageErrors.slice(0, 3);
+    if (entry.outcome !== 'export_ok') {
+      entry.dialog = (await page.getByRole('dialog').first().innerText({ timeout: 1000 }).catch(() => '')).replace(/\s+/g, ' ').slice(0, 400);
+      entry.trace = trace;
+    }
     await browser.close();
   }
   return entry;

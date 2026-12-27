@@ -1,10 +1,10 @@
 import {abortable} from '@/lib/abortable';
 import { useEffect, useRef, useState } from 'react';
 import { useEditorStore } from '@/store/editorStore';
-import { UpgradeModal } from '@/components/UpgradeModal';
 import { decodeToMonoPCM, resampleMono } from '@/lib/audioDecode';
 import { buildProjectCaptionSrt, hasStrongSpeedRamp } from '@/lib/ffmpegBridge';
 import {downloadText} from '@/lib/downloadText';
+import { MAX_SECTION_SECONDS, sectionOf } from '@/lib/clipSection';
 import CaptionWorkerCtor from '../../workers/captionWorker.ts?worker';
 
 type GenState = 'idle' | 'downloading' | 'transcribing' | 'done' | 'error';
@@ -16,12 +16,12 @@ export function CaptionsPanel() {
   const [genState,     setGenState]     = useState<GenState>('idle');
   const [downloadPct,  setDownloadPct]  = useState<number | null>(null);
   const [errorMsg,     setErrorMsg]     = useState('');
-  const [upgradeOpen,  setUpgradeOpen]  = useState(false);
 
   const workerRef = useRef<Worker | null>(null);
   const operation=useRef<AbortController|null>(null);
   const [captionPage,setCaptionPage]=useState(0);
 
+  const openUpgrade         = useEditorStore(s => s.setUpgradeModalOpen);
   const isPro              = useEditorStore(s => s.isPro);
   const project             = useEditorStore(s => s.project);
   const selectedId          = useEditorStore(s => s.selectedSegmentId);
@@ -38,12 +38,14 @@ export function CaptionsPanel() {
 
   const generate = async () => {
     if (!isPro) {
-      setUpgradeOpen(true);
+      openUpgrade(true, 'captions');
       return;
     }
     if (!project) return;
     operation.current?.abort();const controller=new AbortController();operation.current=controller;const signal=controller.signal;
     const sourceClipId=useEditorStore.getState().activeClipId;
+    // Only the kept section is transcribed; cues stay in source seconds.
+    const section=sectionOf(project.segments)??{start:0,end:project.file.duration};
 
     setErrorMsg('');
     setGenState('downloading');
@@ -59,6 +61,7 @@ export function CaptionsPanel() {
       const videoBlob = await fetch(project.file.url,{signal}).then(r => r.blob());
       const videoFile = new File([videoBlob], project.file.name);
       ({ mono, sampleRate } = await abortable(decodeToMonoPCM(videoFile),signal));
+      mono = mono.slice(Math.floor(section.start*sampleRate), Math.ceil(section.end*sampleRate));
     } catch (err) {
       if(signal.aborted)return;
       setGenState('error');
@@ -68,7 +71,9 @@ export function CaptionsPanel() {
 
     let resampled: Float32Array;
     try {
-      resampled = await abortable(resampleMono(mono, sampleRate, WHISPER_SAMPLE_RATE),signal);
+      // Rounding can leave a few samples past 30 s, which the worker refuses.
+      resampled = (await abortable(resampleMono(mono, sampleRate, WHISPER_SAMPLE_RATE),signal))
+        .slice(0, MAX_SECTION_SECONDS * WHISPER_SAMPLE_RATE);
     } catch (err) {
       if(signal.aborted)return;
       setGenState('error');
@@ -93,7 +98,8 @@ export function CaptionsPanel() {
         setDownloadPct(null);
         worker.postMessage({ type: 'transcribe', audio: resampled }, [resampled.buffer as ArrayBuffer]);
       } else if (type === 'done') {
-        const cues = e.data.cues as { start: number; end: number; text: string }[];
+        const cues = (e.data.cues as { start: number; end: number; text: string }[])
+          .map((cue) => ({ ...cue, start: cue.start + section.start, end: cue.end + section.start }));
         const current=useEditorStore.getState();
         if(current.activeClipId===sourceClipId){setCaptionCues(cues);setCaptionEnabled(true);}
         else useEditorStore.setState({clips:current.clips.map(c=>c.id===sourceClipId?{...c,captionCues:cues,captionSettings:{enabled:true}}:c)});
@@ -268,11 +274,6 @@ export function CaptionsPanel() {
         </div>
       )}
 
-      <UpgradeModal
-        isOpen={upgradeOpen}
-        onClose={() => setUpgradeOpen(false)}
-        reason="Auto-captions are a Pro feature. Upgrade to transcribe and burn in captions at export."
-      />
     </>
   );
 }

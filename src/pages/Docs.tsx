@@ -79,7 +79,8 @@ export function Docs() {
 
           <Heading id="limits" />
           <ul>
-            <li>Each clip: up to 30 seconds and 100 MB. MP4, MOV or WebM.</li>
+            <li>Each file: up to 100 MB and 10 minutes. MP4, MOV or WebM.</li>
+            <li>Each clip: you edit up to 30 seconds. When a file is longer, the editor asks which part to use.</li>
             <li>Each export: up to ten clips, 500 MB of source files, and 120 seconds of output per clip.</li>
             <li>Exports are MP4 files with H.264 video.</li>
             <li>Browsers: current Chrome, Edge and Firefox on a computer. Safari, iPhone and iPad cannot run the export engine yet.</li>
@@ -100,7 +101,7 @@ export function Docs() {
           <Heading id="ai-slow-motion" />
           <p>
             Slowed footage stutters when it runs out of frames. RIFE, an AI model, generates new frames between the ones you filmed.
-            It needs Pro, a clip of 720p or smaller, and 10 seconds or less.
+            It needs Pro, a source of 720p or smaller, and a clip trimmed to 10 seconds or less.
           </p>
           <ul>
             <li>Draft: 1 new frame between each pair, for 2× as many.</li>

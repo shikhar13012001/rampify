@@ -204,3 +204,52 @@ describe('editorStore — undo during a curve drag', () => {
     expect(useEditorStore.getState().project!.segments[0].curve).toEqual(curve(1));
   });
 });
+
+describe('editorStore: a clip longer than 30 seconds', () => {
+  const state = () => useEditorStore.getState();
+  const spans = () => state().project!.segments.map((s) => [s.startTime, s.endTime]);
+  beforeEach(() => {
+    useEditorStore.setState({ project: null, clips: [], activeClipId: null, history: [], starterClipId: null });
+    state().setProject({ file: fakeFile('long.mp4', 95), segments: [] });
+  });
+
+  it('starts on the first 30 seconds', () => {
+    expect(spans()).toEqual([[0, 30]]);
+  });
+
+  it('moves splits and curves with the section, as one undo step', () => {
+    state().splitSegment(state().project!.segments[0].id, 10);
+    const ids = state().project!.segments.map((s) => s.id);
+    const steps = state().history.length;
+    state().setSection(60, 15);
+    expect(spans()).toEqual([[60, 65], [65, 75]]);
+    expect(state().project!.segments.map((s) => s.id)).toEqual(ids);
+    expect(state().clips[0].segments[0].startTime).toBe(60);
+    expect(state().playheadTime).toBe(60);
+    expect(state().history.length).toBe(steps + 1);
+    state().undo();
+    expect(spans()).toEqual([[0, 10], [10, 30]]);
+    expect(state().playheadTime).toBe(0);
+  });
+
+  it('never reaches past the end of the source', () => {
+    state().setSection(90, 30);
+    expect(spans()).toEqual([[65, 95]]);
+  });
+
+  it('loads the starter curve without an undo step', () => {
+    const curve = { type: 'bezier' as const, points: [{ time: 0, speed: 0.3 }, { time: 1, speed: 2 }] };
+    state().applyStarterCurve(curve);
+    expect(state().project!.segments[0].curve).toEqual(curve);
+    expect(state().starterClipId).toBe(state().activeClipId);
+    expect(state().history).toEqual([]);
+  });
+
+  it('remembers what opened the upgrade window', () => {
+    state().setUpgradeModalOpen(true, 'captions');
+    expect(state().upgradeSource).toBe('captions');
+    state().setUpgradeModalOpen(true);
+    expect(state().upgradeSource).toBeNull();
+    state().setUpgradeModalOpen(false);
+  });
+});

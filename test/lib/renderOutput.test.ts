@@ -3,7 +3,8 @@ import {it,expect} from 'vitest';
 import {remapTime} from '../../src/lib/curveMath';
 import {writeFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';import {mkdirSync} from 'node:fs';import {resolve} from 'node:path';
-import {buildTimelineFilters} from '../../src/lib/renderFilters';
+import {CURVES} from '../../src/content/curves.mjs';
+import {buildTimelineFilters,seekInput} from '../../src/lib/renderFilters';
 it('fully decodes every retained span with expected timing and audio',()=>{
  mkdirSync('temp/render-proof',{recursive:true});
  const input=resolve('test/fixtures/variable-speed-source.mp4'),output=resolve('temp/render-proof/spans.mp4');
@@ -73,3 +74,46 @@ it('mixes music on output time with bounded silence before and after its trim',(
  const energy=(time:number)=>{let sum=0;for(let i=Math.round(time*48000);i<Math.round((time+.1)*48000);i++)sum+=decoded.stdout.readFloatLE(i*4)**2;return sum/4800;};
  expect(energy(.2)).toBeLessThan(.000001);expect(energy(.8)).toBeGreaterThan(.001);expect(energy(1.8)).toBeLessThan(.000001);
 },30000);
+
+it('exports the same frames whether FFmpeg seeks to the section or decodes from the start',()=>{
+ mkdirSync('temp/render-proof',{recursive:true});
+ // Smooth curves make graphs longer than a Windows command line allows.
+ const input=resolve('temp/render-proof/long.mp4'),script=resolve('temp/render-proof/seek-graph.txt');
+ const run=(args:string[])=>spawnSync('ffmpeg',['-v','error',...args],{encoding:'utf8',windowsHide:true,timeout:60000,maxBuffer:32*1024*1024});
+ // Long GOPs, B-frames and 29.97 fps: the cases where a seek can land on the wrong frame.
+ expect(run(['-f','lavfi','-i','testsrc2=size=160x90:rate=30000/1001:duration=60','-f','lavfi','-i','sine=frequency=440:sample_rate=48000:duration=60','-c:v','libx264','-g','250','-bf','3','-pix_fmt','yuv420p','-c:a','aac','-y',input]).status).toBe(0);
+ const ramp={type:'bezier' as const,points:[{time:0,speed:.5},{time:.5,speed:2.5},{time:1,speed:.5}]};
+ const file={name:'long',url:input,width:160,height:90,duration:60};
+ for(const [start,end] of [[41.3,45],[50,59.9]]){
+  const segments=[{id:'s',startTime:start,endTime:end,curve:ramp}];
+  const frames=(args:string[],kept:typeof segments,duration:number)=>{
+   const {graph,duration:out}=buildTimelineFilters({file:{...file,duration},segments:kept},{preservePitch:true},{hasAudio:true});
+   writeFileSync(script,graph);
+   const result=run([...args,'-i',input,'-filter_complex_threads','1','-filter_complex_script',script,'-map','[video]','-map','[audio]','-t',String(out),'-f','framemd5','-']);
+   expect(result.status,result.stderr).toBe(0);
+   const lines=result.stdout.split('\n').filter(l=>l&&!l.startsWith('#')).map(l=>l.split(',').map(v=>v.trim()));
+   return {video:lines.filter(l=>l[0]==='0').map(l=>l[2]+':'+l[5]),audio:lines.filter(l=>l[0]==='1').reduce((sum,l)=>sum+Number(l[3]),0)};
+  };
+  const whole=frames([],segments,60),seek=seekInput(segments,60);
+  expect(seek.args[0]).toBe('-ss');
+  const sought=frames(seek.args,seek.segments,seek.duration);
+  expect(whole.video.length).toBeGreaterThan(50);
+  expect(sought.video).toEqual(whole.video);
+  expect(Math.abs(sought.audio-whole.audio)).toBeLessThan(48000/30);
+ }
+},120000);
+
+it('exports every preset with sound: short clips, long clips, and a sound track that ends early',()=>{
+ mkdirSync('temp/render-proof',{recursive:true});
+ const input=resolve('temp/render-proof/early-audio.mp4'),script=resolve('temp/render-proof/preset-graph.txt'),output=resolve('temp/render-proof/preset.mp4');
+ const run=(args:string[])=>spawnSync('ffmpeg',['-v','error',...args],{encoding:'utf8',windowsHide:true,timeout:60000,maxBuffer:32*1024*1024});
+ expect(run(['-f','lavfi','-i','testsrc2=size=160x90:rate=30:duration=30','-f','lavfi','-i','sine=frequency=440:sample_rate=48000:duration=20','-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac','-y',input]).status).toBe(0);
+ for(const {presetId,type,points} of CURVES)for(const length of [1,30]){
+  const {graph,duration}=buildTimelineFilters({file:{name:'early',url:input,width:160,height:90,duration:30},segments:[{id:'s',startTime:0,endTime:length,curve:{type,points}}]},{preservePitch:true},{hasAudio:true});
+  writeFileSync(script,graph);
+  const result=run(['-i',input,'-filter_complex_threads','1','-filter_complex_script',script,'-map','[video]','-map','[audio]','-t',String(duration),'-c:v','libx264','-preset','ultrafast','-c:a','aac','-y',output]);
+  expect(result.status,`${presetId} ${length}s: ${result.stderr}`).toBe(0);
+  const probe=JSON.parse(spawnSync('ffprobe',['-v','error','-show_streams','-of','json',output],{encoding:'utf8',windowsHide:true}).stdout);
+  for(const stream of probe.streams)expect(Math.abs(Number(stream.duration)-duration),`${presetId} ${length}s ${stream.codec_type}`).toBeLessThan(.1);
+ }
+},180000);

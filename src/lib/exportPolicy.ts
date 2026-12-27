@@ -3,6 +3,7 @@ import type { Clip } from '@/types/editor';
 import type { ExportRequest } from './ExportEngine';
 import { exportBlockedReason,isUnsupportedCombination,type PlanTier } from './planConfig';
 import {buildTimeMap} from './renderPlan';
+import {exceedsSectionLimit,MAX_AI_SECTION_SECONDS,MAX_SECTION_SECONDS,MAX_SOURCE_BYTES} from './clipSection';
 export type ExportSettings=Omit<ExportRequest,'project'>;
 export interface ExportJob {id:string;clips:Clip[];settings:ExportSettings}
 export type ExportCheck={ok:true}|{ok:false;code:string;message:string};
@@ -22,10 +23,11 @@ export function validateExport(job:ExportJob,tier:PlanTier,supported:boolean):Ex
   if(!Number.isFinite(clip.file.width)||!Number.isFinite(clip.file.height)||clip.file.width<2||clip.file.height<2)return fail('media','Source dimensions are invalid.');
   if(clip.file.size!==undefined&&(!Number.isFinite(clip.file.size)||clip.file.size<0))return fail('media','Source size is invalid.');
   bytes+=clip.file.size??0;
-  if(clip.file.duration>30||(clip.file.size??0)>100*1024*1024)return fail('capacity','Use clips up to 30 seconds and 100 MiB.');
+  if((clip.file.size??0)>MAX_SOURCE_BYTES)return fail('capacity','Use source files up to 100 MB.');
+  if(exceedsSectionLimit(clip.segments))return fail('capacity',`Choose up to ${MAX_SECTION_SECONDS} seconds of each clip.`);
   const ownAI=(clip.settings?.opticalFlowSettings??ctx.opticalFlowSettings).enabled;
   if(ownAI&&clip.file.width*clip.file.height>1280*720)return fail('capacity','AI interpolation currently supports source frames up to 720p.');
-  if(ownAI&&clip.file.duration>10)return fail('capacity','AI interpolation currently supports clips up to 10 seconds.');
+  if(ownAI&&exceedsSectionLimit(clip.segments,MAX_AI_SECTION_SECONDS))return fail('capacity',`AI interpolation currently supports up to ${MAX_AI_SECTION_SECONDS} seconds of a clip.`);
  }
  if(bytes>500*1024*1024)return fail('capacity','Keep the source files below 500 MiB per job.');
  try { if(job.clips.some(clip=>buildTimeMap([clip]).duration>120))return fail('capacity','Output exceeds 120 seconds per clip.'); }

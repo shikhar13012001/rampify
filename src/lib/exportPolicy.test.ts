@@ -9,7 +9,16 @@ it('blocks premium batch settings for guests and unsupported combinations for ev
 it('blocks empty, oversized, missing-media and unsupported-browser jobs before rendering',()=>{
  expect(validateExport({id:'x',clips:[],settings},'pro',true).ok).toBe(false);
  expect(validateExport({id:'x',clips:[clip],settings},'pro',false).ok).toBe(false);
- expect(validateExport({id:'x',clips:[{...clip,file:{...clip.file,duration:100}}],settings},'pro',true).ok).toBe(false);
+ expect(validateExport({id:'x',clips:[{...clip,file:{...clip.file,size:101*1024*1024}}],settings},'pro',true).ok).toBe(false);
+});
+
+it('limits the part of a clip that is kept, not the length of the source',()=>{
+ const keep=(startTime:number,endTime:number)=>({...clip,file:{...clip.file,duration:300},segments:[{...clip.segments[0],startTime,endTime}]});
+ expect(validateExport({id:'x',clips:[keep(200,230)],settings},'guest',true)).toEqual({ok:true});
+ expect(validateExport({id:'x',clips:[keep(200,231)],settings},'pro',true)).toMatchObject({ok:false,code:'capacity'});
+ const ai={...settings,opticalFlowSettings:{enabled:true,quality:'draft' as const}};
+ expect(validateExport({id:'x',clips:[keep(200,210)],settings:ai},'pro',true).ok).toBe(true);
+ expect(validateExport({id:'x',clips:[keep(200,211)],settings:ai},'pro',true)).toMatchObject({ok:false,code:'capacity'});
 });
 
 it('accepts complete trimmed AI timelines and rejects per-clip premium settings',()=>{

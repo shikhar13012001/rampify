@@ -30,7 +30,7 @@ export function AiSlowMotionFeature() {
       hero={<FrameStrip />}
       primary={{ label: 'Open the demo clip', to: '/editor?demo=1' }}
       secondary={{ label: 'See Pro pricing', to: '/pricing' }}
-      note="Pro. Source up to 720p and 10 seconds. Runs on your CPU, so longer sections take minutes."
+      note="Pro. Up to 10 seconds of a clip, at 720p or smaller. Runs on your CPU, so longer sections take minutes."
       faq={FAQ}
       curves={['bullet-time', 'impact-drop', 'slow-reveal']}
     >
@@ -80,7 +80,7 @@ export function AiSlowMotionFeature() {
 
       <FeatureSection heading="Limits">
         <ul>
-          <li>Source clips up to 720p and 10 seconds.</li>
+          <li>Up to 10 seconds of a clip, from a source of 720p or smaller. Trim longer clips in the editor.</li>
           <li>No motion blur and no 4K in the same export.</li>
           <li>About 21 MB to download on first use.</li>
         </ul>

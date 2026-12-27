@@ -1,4 +1,5 @@
-import { PRESETS } from '@/lib/presets';
+import { trackEvent } from '@/lib/analytics';
+import { matchingPresetId, PRESETS, type PresetId } from '@/lib/presets';
 import type { SpeedCurve } from '@/types/editor';
 
 interface PresetPanelProps {
@@ -6,16 +7,13 @@ interface PresetPanelProps {
   currentCurve?: SpeedCurve;
 }
 
-function pointsMatch(a: SpeedCurve, b: SpeedCurve): boolean {
-  if (a.points.length !== b.points.length) return false;
-  return a.points.every((p, i) =>
-    Math.abs(p.time - b.points[i].time) < 0.001 &&
-    Math.abs(p.speed - b.points[i].speed) < 0.001
-  );
+function trackPreset(presetId: PresetId, source: 'panel' | 'strip') {
+  trackEvent({ name: 'preset_applied', props: { presetId, source } });
 }
 
 export function PresetPanel({ onSelect, currentCurve }: PresetPanelProps) {
   const interpType = currentCurve?.type ?? 'bezier';
+  const activeId = currentCurve ? matchingPresetId(currentCurve) : null;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -67,13 +65,13 @@ export function PresetPanel({ onSelect, currentCurve }: PresetPanelProps) {
       {/* Preset buttons */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 3 }}>
         {PRESETS.map((preset) => {
-          const active = currentCurve ? pointsMatch(currentCurve, preset.curve) : false;
+          const active = preset.id === activeId;
           return (
             <button
               key={preset.id}
               type="button"
               aria-pressed={active}
-              onClick={() => onSelect(preset.curve)}
+              onClick={() => { trackPreset(preset.id, 'panel'); onSelect(preset.curve); }}
               style={{
                 padding: '6px 8px',
                 borderRadius: 7,
@@ -103,14 +101,15 @@ export function PresetPanel({ onSelect, currentCurve }: PresetPanelProps) {
 /** Phone version: one swipeable row above the curve, so presets are not
  *  behind the panels menu. Hidden on wider screens (globals.css). */
 export function PresetStrip({ onSelect, currentCurve }: PresetPanelProps) {
+  const activeId = currentCurve ? matchingPresetId(currentCurve) : null;
   return (
     <div className="editor-preset-strip" role="group" aria-label="Speed presets">
       {PRESETS.map((preset) => (
         <button
           key={preset.id}
           type="button"
-          aria-pressed={currentCurve ? pointsMatch(currentCurve, preset.curve) : false}
-          onClick={() => onSelect(preset.curve)}
+          aria-pressed={preset.id === activeId}
+          onClick={() => { trackPreset(preset.id, 'strip'); onSelect(preset.curve); }}
         >
           {preset.label}
         </button>

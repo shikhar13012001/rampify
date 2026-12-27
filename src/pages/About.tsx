@@ -39,7 +39,7 @@ export function About() {
 
           <h2 className="clay-display">Where it falls short</h2>
           <p>
-            Clips stop at 30 seconds, AI slow motion is slow on most computers, and Safari can't run the export engine. If one of
+            You can edit 30 seconds of a clip at most, AI slow motion is slow on most computers, and Safari can't run the export engine. If one of
             those rules it out for you, <a href={`mailto:${SUPPORT_EMAIL}`}>tell us</a>. It helps decide what to fix next.
           </p>
           <div className="site-actions">

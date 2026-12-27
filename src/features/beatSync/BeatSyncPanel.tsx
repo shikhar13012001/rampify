@@ -2,7 +2,6 @@ import {readSoundtrack} from '@/lib/soundtrack';
 import {buildTimeMap,outputToSource} from '@/lib/renderPlan';
 import { useEffect, useRef, useState } from 'react';
 import { useEditorStore } from '@/store/editorStore';
-import { UpgradeModal } from '@/components/UpgradeModal';
 import {
   mapOutputBeatsToCurve,
   validateBeatPattern,
@@ -29,7 +28,7 @@ export function BeatSyncPanel() {
   const [analyzedBeats, setBeats]         = useState<number[]>([]);
   const [pattern,       setPattern]       = useState<Pattern>('peak');
   const [customSpeeds,  setCustomSpeeds]  = useState<[number, number, number, number]>([2.5, 0.5, 2.5, 0.5]);
-  const [upgradeOpen,   setUpgradeOpen]   = useState(false);
+  const openUpgrade = useEditorStore((s) => s.setUpgradeModalOpen);
   const [errorMsg,      setErrorMsg]      = useState('');
   const [audioFileName, setAudioFileName] = useState('');
 
@@ -123,7 +122,7 @@ export function BeatSyncPanel() {
 
   const handleApply = () => {
     if (!isPro) {
-      setUpgradeOpen(true);
+      openUpgrade(true, 'beat_sync');
       return;
     }
     if (!beats.length || !project) return;
@@ -400,11 +399,6 @@ export function BeatSyncPanel() {
         </div>
       )}
 
-      <UpgradeModal
-        isOpen={upgradeOpen}
-        onClose={() => setUpgradeOpen(false)}
-        reason="Beat-sync curves are a Pro feature. Upgrade to apply beats directly to your speed curve."
-      />
     </>
   );
 }

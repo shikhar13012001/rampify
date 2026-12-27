@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { useEditorStore } from '@/store/editorStore';
 import {readVideoMetadata} from '@/lib/videoMetadata';
+import { keptSeconds, needsSection, sectionOf } from '@/lib/clipSection';
+import { trackClipRejected } from '@/lib/clipEvents';
 import { formatTime } from '@/features/preview/formatTime';
 
 /**
@@ -24,6 +26,7 @@ export function ClipTabs() {
   const setActiveClip      = useEditorStore(s => s.setActiveClip);
   const addClipToProject   = useEditorStore(s => s.addClipToProject);
   const removeClipFromProject = useEditorStore(s => s.removeClipFromProject);
+  const setSectionPickerOpen = useEditorStore(s => s.setSectionPickerOpen);
 
   const [loadError,setLoadError]=useState('');
   const exporting=useEditorStore(s=>s.isExporting);
@@ -34,9 +37,19 @@ export function ClipTabs() {
   const handleAddFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file=e.target.files?.[0];e.target.value='';if(!file)return;
     if(clips.length>=10){setLoadError('Use up to ten clips per project.');return;}
-    try{const metadata=await readVideoMetadata(file);addClipToProject(metadata);setLoadError('');}
-    catch(error){setLoadError(error instanceof Error?error.message:'Could not load this clip.');}
+    try{
+      const metadata=await readVideoMetadata(file);addClipToProject(metadata);setLoadError('');
+      if(needsSection(metadata.duration)){
+        // The picker works on the active clip, so switch to the one just added.
+        const added=useEditorStore.getState().clips.find(c=>c.file.url===metadata.url);
+        if(added){setActiveClip(added.id);setSectionPickerOpen(true);}
+      }
+    }catch(error){
+      trackClipRejected(file,error,'add_clip');
+      setLoadError(error instanceof Error?error.message:'Could not load this clip.');
+    }
   };
+  const activeSection=project&&needsSection(project.file.duration)?sectionOf(project.segments):null;
 
   return (
     <div
@@ -94,7 +107,7 @@ export function ClipTabs() {
               {clip.file.name}
             </span>
             <span style={{ fontSize: 10, color: 'var(--color-text-subtle)', fontFamily: 'var(--font-mono)' }}>
-              {formatTime(clip.file.duration)}
+              {formatTime(keptSeconds(clip.segments))}
             </span>
             {clips.length > 1 && (
               <button
@@ -117,6 +130,17 @@ export function ClipTabs() {
           </div>
         );
       })}
+
+      {activeSection && (
+        <button
+          type="button"
+          className="section-button"
+          disabled={exporting || !project?.file.url}
+          onClick={() => setSectionPickerOpen(true)}
+        >
+          Change section ({formatTime(activeSection.start)} to {formatTime(activeSection.end)})
+        </button>
+      )}
 
       <button
         type="button"

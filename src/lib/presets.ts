@@ -78,6 +78,18 @@ export const PRESETS = [
 
 export type PresetId = typeof PRESETS[number]['id'];
 
+/** Preset a clip opens with, so the first play shows a ramp instead of 1×. */
+export const STARTER_PRESET_ID: PresetId = 'heroMoment';
+
+/** The preset whose points this curve still has, or null once it was edited. */
+export function matchingPresetId(curve: SpeedCurve): PresetId | null {
+  const match = PRESETS.find(({ curve: preset }) =>
+    preset.points.length === curve.points.length &&
+    preset.points.every((p, i) =>
+      Math.abs(p.time - curve.points[i].time) < 0.001 && Math.abs(p.speed - curve.points[i].speed) < 0.001));
+  return match?.id ?? null;
+}
+
 /** Sanity check, dev-only: every entry in the Curve Library has a matching
  *  preset here (guards against curves.mjs and presets.ts drifting apart). */
 if (import.meta.env.DEV) {

@@ -7,7 +7,7 @@ import { FOUNDER_PRICE_USD, FOUNDER_SEATS, PRO_ANNUAL_USD, PRO_MONTHLY_USD, SIGN
 const BILLING_FAQS: Faq[] = [
   {
     q: 'What are the limits on Pro?',
-    a: 'Each clip can be up to 30 seconds and 100 MB, the same as on Free. AI slow motion needs a clip of 720p or smaller and 10 seconds or shorter, and it can\'t be used in the same export as 4K or motion blur.',
+    a: 'You can edit up to 30 seconds of each clip, from files up to 100 MB, the same as on Free. AI slow motion works on up to 10 seconds of a clip at 720p or smaller, and it can\'t be used in the same export as 4K or motion blur.',
   },
   {
     q: 'How do I cancel?',

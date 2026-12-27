@@ -34,6 +34,7 @@
  *   faq: Qa[],
  *   related: string[],
  *   feature: { label: string, path: string },
+ *   updated?: string,
  * }} CurveDef
  */
 
@@ -110,6 +111,7 @@ export const CURVES = [
   },
   {
     slug: 'jump-cut',
+    updated: '2026-12-27',
     presetId: 'jumpCut',
     name: 'Jump Cut',
     type: 'linear',
@@ -131,6 +133,19 @@ export const CURVES = [
     shape: 'Straight lines make each change happen within 2% of the clip. It holds 4× on both sides of a short 0.8× pause at the halfway point.',
     why: 'People accept fast-forward when it is obvious. An instant jump to 4× reads as a choice, while a slow drift into it can look like a mistake.',
     shoot: 'Any frame rate works, because nothing plays slower than 0.8×. Use a tripod: at 4×, camera shake looks four times as quick.',
+    answers: [
+      { q: 'What is a jump cut?', a: 'A jump cut removes a stretch of time from one continuous shot. The camera stays in the same place, so the person or object appears to jump forward. Vloggers use it to drop pauses and mistakes.' },
+      { q: 'What is a jump cut speed ramp?', a: 'It keeps the footage a jump cut would remove and plays it at 4×. You still save the time, and people see how the work got from one step to the next. This preset slows to 0.8× once, so one step stands out.' },
+    ],
+    steps: {
+      heading: 'Apply it to a long take',
+      items: [
+        'Open the clip. If it runs past 30 seconds, choose the part to edit.',
+        'Pick the Jump Cut preset.',
+        'Drag the 0.8× point to the step you want people to see.',
+        'Turn on motion blur if the 4× parts flicker, then export.',
+      ],
+    },
     tips: [
       'Move the 0.8× pause to the step you want people to notice.',
       'Drop the pause to 0.3× if that moment deserves real slow motion.',
@@ -326,6 +341,7 @@ export const CURVES = [
   },
   {
     slug: 'timelapse-ramp',
+    updated: '2026-12-27',
     presetId: 'timelapseRamp',
     name: 'Timelapse Ramp',
     type: 'bezier',
@@ -346,13 +362,25 @@ export const CURVES = [
     shape: 'The first 15% plays in real time. Speed climbs to 8× by the 30% mark, holds until 70%, then returns to real time for the last 15%.',
     why: 'The real-time ends show people where the work started and what came out of it.',
     shoot: 'Use a tripod and lock exposure and white balance. Small brightness changes flicker at 8×.',
+    answers: [
+      { q: 'Can you turn a normal video into a timelapse?', a: 'Yes. Speed it up. A timelapse camera takes one picture every few seconds, and playing a normal video at 8× skips frames for a similar look. A camera interval suits events that last hours. Speeding up video suits short jobs.' },
+    ],
+    steps: {
+      heading: 'Turn a video into a timelapse ramp',
+      items: [
+        'Film the whole job on a tripod, including a second or two before and after.',
+        'Open the clip and choose up to 30 seconds of it.',
+        'Pick the Timelapse Ramp preset. The ends stay in real time.',
+        'Drag the two 8× points apart for a shorter result, then export.',
+      ],
+    },
     tips: [
       'Motion blur makes the 8× part look closer to a real timelapse.',
       'Drag the two inner points outward to spend longer at 8×.',
       'Mute the clip or add music. Sound at 8× is hard to listen to.',
     ],
     faq: [
-      { q: 'How long can my clip be?', a: 'Up to 30 seconds and 100 MB. For a longer recording, trim it to the part you need first.' },
+      { q: 'How long can my clip be?', a: 'Files can be up to 10 minutes and 100 MB. You choose up to 30 seconds of the recording to edit.' },
     ],
     related: ['jump-cut', 'whip-pan'],
     feature: SPEED_RAMP,

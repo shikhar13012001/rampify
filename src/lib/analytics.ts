@@ -39,7 +39,17 @@ export type AnalyticsEventName =
   | 'landing_view'
   | 'editor_opened'
   | 'clip_loaded'
+  /** A file the editor would not open, and why. */
+  | 'clip_rejected'
+  /** A section was chosen from a clip longer than 30 seconds. */
+  | 'clip_trimmed'
+  | 'preset_applied'
   | 'curve_changed'
+  | 'export_opened'
+  /** Export window closed without starting an export. */
+  | 'export_closed'
+  /** One-tap answer to "what got in the way?". */
+  | 'feedback_given'
   | 'export_started'
   | 'export_render_completed'
   | 'export_failed'

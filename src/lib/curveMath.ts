@@ -17,6 +17,22 @@ import type { SpeedCurve, SpeedPoint } from '@/types/editor';
 export const MIN_SPEED = 0.1;
 export const MAX_SPEED = 10;
 
+/**
+ * Timing error allowed when a smooth curve is cut into straight pieces: a
+ * quarter of a frame at 30 fps, over the whole segment. In practice the error
+ * is under 1 ms. A tighter budget only adds pieces, and FFmpeg has to parse and
+ * evaluate every one of them for each frame.
+ */
+const BEZIER_TIMING_BUDGET_SECONDS = 0.008;
+/** Largest gap between a piece and the curve, as a share of the speed there. */
+const BEZIER_SPEED_TOLERANCE = 0.1;
+/**
+ * Halvings done before a piece may be accepted. A stretch whose start, middle
+ * and end share one speed looks flat to the error test even when the curve
+ * bulges on both sides of the middle, so three samples are never enough.
+ */
+const BEZIER_MIN_DEPTH = 2;
+
 // ─── Internal helpers ─────────────────────────────────────────────────────────
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -73,12 +89,13 @@ function compileSegments(curve: SpeedCurve, duration: number): CurveInterval[] {
       const left={t0:a*duration,t1:m*duration,s0,s1:sm};
       const right={t0:m*duration,t1:b*duration,s0:sm,s1};
       const error=Math.abs(integralToTime(whole,whole.t1)-integralToTime(left,left.t1)-integralToTime(right,right.t1));
-      if (error <= budget && Math.abs(sm-(s0+s1)/2)<.01 || depth>=14) {
+      const straight=Math.abs(sm-(s0+s1)/2)<BEZIER_SPEED_TOLERANCE*Math.min(s0,s1,sm);
+      if (depth>=BEZIER_MIN_DEPTH && error <= budget && straight || depth>=14) {
         result.push(left,right);
         if(result.length>2048) throw new Error('Curve exceeds the supported timing complexity.');
       } else { refine(a,m,budget/2,depth+1); refine(m,b,budget/2,depth+1); }
     };
-    for(let i=1;i<knots.length;i++) if(knots[i]>knots[i-1]) refine(knots[i-1],knots[i],.0001/(knots.length-1),0);
+    for(let i=1;i<knots.length;i++) if(knots[i]>knots[i-1]) refine(knots[i-1],knots[i],BEZIER_TIMING_BUDGET_SECONDS/(knots.length-1),0);
     return result;
   }
 

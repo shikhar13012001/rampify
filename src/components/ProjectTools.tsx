@@ -3,6 +3,7 @@ import { useEditorStore } from '@/store/editorStore';
 import { serializeProject, parseProject, readProjectManifest, restoreManifest } from '@/lib/projectPersistence';
 import { describeSaveFailure } from '@/lib/projectManifest';
 import { downloadText } from '@/lib/downloadText';
+import { visibleRange } from '@/lib/clipSection';
 import { readVideoMetadata, isAcceptedVideoFile } from '@/lib/videoMetadata';
 
 export function ProjectTools({ compact = false }: { compact?: boolean }) {
@@ -19,8 +20,9 @@ export function ProjectTools({ compact = false }: { compact?: boolean }) {
   const restore = (raw: string) => {
     try {
       const parsed = parseProject(raw);
-      useEditorStore.setState({ ...restoreManifest(parsed), selectedSegmentId: null,
-        isDemoProject: false, isPlaying: false, playheadTime: 0 });
+      const restored = restoreManifest(parsed);
+      useEditorStore.setState({ ...restored, selectedSegmentId: null, isDemoProject: false, isPlaying: false,
+        playheadTime: restored.project ? visibleRange(restored.project.file.duration, restored.project.segments).start : 0 });
       setMessage('Relink each source clip to continue editing.');
     } catch {
       setMessage('This project file is invalid or uses an unsupported version. Your current edit is unchanged.');

@@ -18,12 +18,23 @@ import { ClipTabs } from '@/features/timeline/ClipTabs';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { useEditorStore } from '@/store/editorStore';
 import { trackEvent } from '@/lib/analytics';
+import { AppScreenHead } from '@/components/Seo';
+import { SectionPicker } from '@/features/timeline/SectionPicker';
+import { FeedbackPrompt } from '@/components/FeedbackPrompt';
+import { StarterNotice } from '@/features/curve/StarterNotice';
+import { matchingPresetId } from '@/lib/presets';
+import type { Segment } from '@/types/editor';
 
 // How long to wait after the last curve edit in a burst before recording
 // curve_changed — dragging a control point fires many state updates per
 // second; this collapses a whole drag gesture (or several rapid clicks) into
 // one event instead of flooding the funnel with one per intermediate frame.
 const CURVE_CHANGE_DEBOUNCE_MS = 800;
+
+/** Moving the section keeps every curve, so it is not a curve edit. */
+function sameCurves(a: Segment[] | null, b: Segment[] | null): boolean {
+  return !!a && !!b && a.length === b.length && a.every((segment, i) => segment.curve === b[i].curve);
+}
 
 // Video preview pane height, in px — user-resizable via the drag handle below it.
 const MIN_PLAYER_H = 200;
@@ -94,11 +105,14 @@ export default function EditorRoute() {
     let prevSegments = useEditorStore.getState().project?.segments ?? null;
     const initialProject = useEditorStore.getState().project;
     let prevFileKey = initialProject ? `${initialProject.file.name}:${initialProject.file.duration}` : null;
+    let starterClipId = useEditorStore.getState().starterClipId;
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
     const unsubscribe = useEditorStore.subscribe((state) => {
       const segments = state.project?.segments ?? null;
       if (segments === prevSegments) return; // unrelated state change — ignore
+      const curvesUnchanged = sameCurves(prevSegments, segments);
+      const before = prevSegments;
       prevSegments = segments;
 
       const fileKey = state.project ? `${state.project.file.name}:${state.project.file.duration}` : null;
@@ -106,11 +120,21 @@ export default function EditorRoute() {
       prevFileKey = fileKey;
       // A new/restored clip replaces `segments` too, but that's clip_loaded's
       // signal, not a curve edit — skip it here.
-      if (isNewFile || !segments) return;
+      if (isNewFile || !segments || curvesUnchanged) return;
+      // The starter preset is ours, not the user's: applyStarterCurve() runs
+      // right after the clip loads and marks the clip in the same update.
+      const starter = state.starterClipId !== starterClipId;
+      starterClipId = state.starterClipId;
+      if (starter && state.starterClipId) return;
 
+      const changed = segments.find((segment) => !before?.some((old) => old.curve === segment.curve)) ?? segments[0];
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
-        trackEvent({ name: 'curve_changed', props: { segmentCount: segments.length } });
+        trackEvent({ name: 'curve_changed', props: {
+          segmentCount: segments.length,
+          // Null means the user shaped the line by hand.
+          presetId: matchingPresetId(changed.curve),
+        } });
       }, CURVE_CHANGE_DEBOUNCE_MS);
     });
 
@@ -158,6 +182,7 @@ export default function EditorRoute() {
         flexDirection: 'column',
       }}
     >
+      <AppScreenHead title="Rampcut editor" />
       <h1 className="visually-hidden">Rampcut speed ramp editor</h1>
       <TopBar
         onExportClick={() => setExportOpen(true)}
@@ -266,6 +291,7 @@ export default function EditorRoute() {
               >
                 {selectedSegment ? (
                   <>
+                  <StarterNotice segment={selectedSegment} />
                   <PresetStrip currentCurve={selectedSegment.curve} onSelect={(curve) => updateSegmentCurve(selectedSegment.id, curve)} />
                   <CurveEditor
                     curve={selectedSegment.curve}
@@ -327,6 +353,8 @@ export default function EditorRoute() {
 
       {exportOpen && project ? <ExportModal onClose={() => setExportOpen(false)} /> : null}
       {batchOpen ? <BatchPanel onClose={() => setBatchOpen(false)} /> : null}
+      <SectionPicker />
+      <FeedbackPrompt />
     </div>
   );
 }

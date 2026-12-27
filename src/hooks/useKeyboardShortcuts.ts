@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useEditorStore } from '@/store/editorStore';
+import { visibleRange } from '@/lib/clipSection';
 
 /** True when a key press belongs to the focused control or an open dialog.
  *  Space on a button is ignored only for keyboard focus, so clicking a preset
@@ -51,11 +52,11 @@ export function useKeyboardShortcuts() {
 
         case 'ArrowLeft':
           e.preventDefault();
-          setPlayheadTime(Math.max(0, playheadTime - (e.shiftKey ? 5 : 1)));
+          setPlayheadTime(Math.max(project ? visibleRange(project.file.duration, project.segments).start : 0, playheadTime - (e.shiftKey ? 5 : 1)));
           break;
 
         case 'ArrowRight': {
-          const dur = project?.file.duration ?? Infinity;
+          const dur = project ? visibleRange(project.file.duration, project.segments).end : Infinity;
           e.preventDefault();
           setPlayheadTime(Math.min(dur, playheadTime + (e.shiftKey ? 5 : 1)));
           break;

@@ -22,6 +22,7 @@ import type {
   VideoFile,
 } from '@/types/editor';
 import { interpolateSpeed } from '@/lib/curveMath';
+import { clampSection, defaultSection, sectionOf, visibleRange } from '@/lib/clipSection';
 
 export type {
   AudioSettings, BlurIntensity, BlurSettings, CaptionCue, CaptionSettings, ColorPreset, ColorSettings,
@@ -39,11 +40,13 @@ function makeClipId(): string {
   return `clip_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function makeFullVideoSegment(duration: number): Segment {
+/** One 1× segment over the clip, or over its first 30 seconds when it is longer. */
+export function makeDefaultSegment(duration: number): Segment {
+  const { start, end } = defaultSection(duration);
   return {
     id: `seg_${Date.now()}`,
-    startTime: 0,
-    endTime: duration,
+    startTime: start,
+    endTime: end,
     curve: {
       type: 'linear',
       points: [
@@ -55,6 +58,16 @@ function makeFullVideoSegment(duration: number): Segment {
 }
 
 const MAX_HISTORY = 20;
+
+/** Where playback starts: 0, or the section start of a clip longer than 30 s. */
+function firstVisibleTime(project: { file: VideoFile; segments: Segment[] }): number {
+  return visibleRange(project.file.duration, project.segments).start;
+}
+
+/** What opened the upgrade window. Sent with `upgrade_viewed`. */
+export type UpgradeSource = 'blur' | 'ai_slow_motion' | 'beat_sync' | 'captions' | 'preview' | 'export' | 'pricing';
+/** Which closed window asks "what got in the way?". */
+export type FeedbackPlace = 'export' | 'upgrade';
 
 /** Minimal auth user shape — structurally compatible with firebase/auth User. */
 export interface AuthUser {
@@ -109,6 +122,13 @@ interface EditorState {
   exportsRemaining: number;
   // Global upgrade modal (opened from any locked feature)
   upgradeModalOpen: boolean;
+  upgradeSource: UpgradeSource | null;
+  // Set when the export or upgrade window closes without the user going ahead.
+  feedbackPlace: FeedbackPlace | null;
+  // Section picker for clips longer than 30 seconds.
+  sectionPickerOpen: boolean;
+  // Clip that was given the starter preset; drives the notice above the curve.
+  starterClipId: string | null;
   // True while the currently-loaded project is the homepage's bundled demo
   // clip (see DropZone.tsx's loadDemoClip()), false for anything the user
   // supplied themselves. Read by ExportModal.tsx to tag export_* analytics
@@ -150,7 +170,14 @@ interface EditorActions {
   setUser: (user: AuthUser | null) => void;
   setIsPro: (isPro: boolean) => void;
   setExportCounts: (thisMonth: number, remaining: number) => void;
-  setUpgradeModalOpen: (open: boolean) => void;
+  setUpgradeModalOpen: (open: boolean, source?: UpgradeSource) => void;
+  setFeedbackPlace: (place: FeedbackPlace | null) => void;
+  setSectionPickerOpen: (open: boolean) => void;
+  /** Loads a preset as the starting curve. Not an edit: no undo step. */
+  applyStarterCurve: (curve: SpeedCurve) => void;
+  dismissStarter: () => void;
+  /** Moves the edit to another part of the source. Splits and curves keep their shape. */
+  setSection: (start: number, length: number) => void;
   setAuthLoading: (loading: boolean) => void;
   setIsDemoProject: (isDemo: boolean) => void;
   /** Adds a new clip to the project. If no project is loaded yet, it also
@@ -170,6 +197,10 @@ export const useEditorStore = create<EditorState & EditorActions>((set) => ({
   user: null,
   isAuthLoading: false,
   upgradeModalOpen: false,
+  upgradeSource: null,
+  feedbackPlace: null,
+  sectionPickerOpen: false,
+  starterClipId: null,
   exportsThisMonth: 0,
   exportsRemaining: 0,
   playheadTime: 0,
@@ -213,7 +244,7 @@ export const useEditorStore = create<EditorState & EditorActions>((set) => ({
 
       const segments = project.segments.length > 0
         ? project.segments
-        : [makeFullVideoSegment(project.file.duration)];
+        : [makeDefaultSegment(project.file.duration)];
       const id = makeClipId();
 
       return {
@@ -227,7 +258,7 @@ export const useEditorStore = create<EditorState & EditorActions>((set) => ({
         clips: [{ id, file: project.file, segments }],
         activeClipId: id,
         selectedSegmentId: null,
-        playheadTime: 0,
+        playheadTime: firstVisibleTime({ file: project.file, segments }),
         isPlaying: false,
         exportProgress: null,
         isExporting: false,
@@ -385,6 +416,43 @@ export const useEditorStore = create<EditorState & EditorActions>((set) => ({
       };
     }),
 
+  setSection: (start, length) =>
+    set((state) => {
+      if (!state.project) return state;
+      const from = sectionOf(state.project.segments);
+      if (!from || from.end <= from.start) return state;
+      const to = clampSection(start, length, state.project.file.duration);
+      if (Math.abs(to.start - from.start) < 0.001 && Math.abs(to.end - from.end) < 0.001) return state;
+      const scale = (to.end - to.start) / (from.end - from.start);
+      const move = (time: number) => to.start + (time - from.start) * scale;
+      const { segments } = state.project;
+      return {
+        history: [...state.history.slice(-MAX_HISTORY + 1), state.project],
+        project: {
+          ...state.project,
+          segments: segments.map((segment, index) => ({
+            ...segment,
+            startTime: move(segment.startTime),
+            // Exact end, so rounding can't push the last segment past the source.
+            endTime: index === segments.length - 1 ? to.end : move(segment.endTime),
+          })),
+        },
+        playheadTime: to.start,
+        isPlaying: false,
+      };
+    }),
+
+  applyStarterCurve: (curve) =>
+    set((state) => {
+      if (!state.project) return state;
+      const [first, ...rest] = state.project.segments;
+      return {
+        project: { ...state.project, segments: [{ ...first, curve }, ...rest] },
+        starterClipId: state.activeClipId,
+      };
+    }),
+  dismissStarter: () => set({ starterClipId: null }),
+
   selectSegment: (selectedSegmentId) => set({ selectedSegmentId }),
 
   setExportProgress: (exportProgress) => set({ exportProgress }),
@@ -465,9 +533,13 @@ export const useEditorStore = create<EditorState & EditorActions>((set) => ({
       if (state.history.length === 0) return state;
 
       const previous = state.history[state.history.length - 1];
+      // Undoing a section change can leave the playhead outside the section.
+      const range = visibleRange(previous.file.duration, previous.segments);
+      const outside = state.playheadTime < range.start || state.playheadTime > range.end;
       return {
         project: previous,
         history: state.history.slice(0, -1),
+        ...(outside ? { playheadTime: range.start, isPlaying: false } : {}),
       };
     }),
 
@@ -526,7 +598,10 @@ export const useEditorStore = create<EditorState & EditorActions>((set) => ({
     }),
   setExportCounts: (exportsThisMonth, exportsRemaining) =>
     set({ exportsThisMonth, exportsRemaining }),
-  setUpgradeModalOpen: (upgradeModalOpen) => set({ upgradeModalOpen }),
+  setUpgradeModalOpen: (upgradeModalOpen, source) =>
+    set((state) => ({ upgradeModalOpen, upgradeSource: upgradeModalOpen ? source ?? null : state.upgradeSource })),
+  setFeedbackPlace: (feedbackPlace) => set({ feedbackPlace }),
+  setSectionPickerOpen: (sectionPickerOpen) => set({ sectionPickerOpen }),
   setAuthLoading: (isAuthLoading) => set({ isAuthLoading }),
   setIsDemoProject: (isDemoProject) => set({ isDemoProject }),
 
@@ -534,7 +609,7 @@ export const useEditorStore = create<EditorState & EditorActions>((set) => ({
     set((state) => {
       const initialSegments = segments && segments.length > 0
         ? segments
-        : [makeFullVideoSegment(file.duration)];
+        : [makeDefaultSegment(file.duration)];
       const id = makeClipId();
       const newClip: Clip = { id, file, segments: initialSegments,settings:clipSettings(state) };
       const clips = [...state.clips, newClip];
@@ -546,7 +621,7 @@ export const useEditorStore = create<EditorState & EditorActions>((set) => ({
           activeClipId: id,
           project: { file, segments: initialSegments },
           selectedSegmentId: null,
-          playheadTime: 0,
+          playheadTime: firstVisibleTime({ file, segments: initialSegments }),
           isPlaying: false,
           history: [],
         };
@@ -559,7 +634,7 @@ export const useEditorStore = create<EditorState & EditorActions>((set) => ({
   setActiveClip: (clipId) => set(state=>{
     const clip=state.clips.find(c=>c.id===clipId);if(!clip||clipId===state.activeClipId)return state;
     const clips=state.clips.map(c=>c.id===state.activeClipId?{...c,history:state.history.map(h=>h.segments),captionCues:state.captionCues,captionSettings:state.captionSettings}:c);
-    return {...clip.settings,clips,activeClipId:clipId,project:{file:clip.file,segments:clip.segments},selectedSegmentId:null,playheadTime:0,isPlaying:false,history:(clip.history??[]).map(segments=>({file:clip.file,segments})),captionCues:clip.captionCues??[],captionSettings:clip.captionSettings??{enabled:false}};
+    return {...clip.settings,clips,activeClipId:clipId,project:{file:clip.file,segments:clip.segments},selectedSegmentId:null,playheadTime:firstVisibleTime(clip),isPlaying:false,history:(clip.history??[]).map(segments=>({file:clip.file,segments})),captionCues:clip.captionCues??[],captionSettings:clip.captionSettings??{enabled:false}};
   }),
 
   removeClipFromProject: (clipId) =>
@@ -586,7 +661,7 @@ export const useEditorStore = create<EditorState & EditorActions>((set) => ({
         activeClipId: next.id,
         project: { file: next.file, segments: next.segments },
         selectedSegmentId: null,
-        playheadTime: 0,
+        playheadTime: firstVisibleTime(next),
         isPlaying: false,
         history: (next.history??[]).map(segments=>({file:next.file,segments})),
         captionCues:next.captionCues??[],captionSettings:next.captionSettings??{enabled:false},

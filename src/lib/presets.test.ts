@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PRESETS, heroMoment } from './presets';
+import { PRESETS, STARTER_PRESET_ID, heroMoment, matchingPresetId } from './presets';
 
 describe('PRESETS catalog', () => {
   it('every preset id is unique', () => {
@@ -28,5 +28,18 @@ describe('PRESETS catalog', () => {
     expect(entry).toBeDefined();
     expect(entry?.curve).toBe(heroMoment);
     expect(entry?.label).toBe('Hero Moment');
+  });
+});
+
+describe('matchingPresetId', () => {
+  it('names the preset a curve still matches, and nothing once a point moves', () => {
+    for (const preset of PRESETS) expect(matchingPresetId(structuredClone(preset.curve))).toBe(preset.id);
+    const moved = structuredClone(heroMoment);
+    moved.points[1].speed += 0.1;
+    expect(matchingPresetId(moved)).toBeNull();
+  });
+
+  it('starts new clips on a preset that exists', () => {
+    expect(PRESETS.some((p) => p.id === STARTER_PRESET_ID)).toBe(true);
   });
 });

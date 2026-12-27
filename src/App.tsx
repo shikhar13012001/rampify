@@ -3,6 +3,7 @@ import { retryPendingExports } from '@/lib/exportLimits';
 import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { UpgradeModal } from '@/components/UpgradeModal';
+import { ScrollToLocation } from '@/components/ScrollToLocation';
 import { UnsupportedEnvironmentGate } from '@/components/UnsupportedEnvironmentGate';
 import { Landing } from '@/pages/Landing';
 import { Pricing } from '@/pages/Pricing';
@@ -28,6 +29,7 @@ import { CurvePage } from '@/pages/CurvePage';
 import { useEditorStore } from '@/store/editorStore';
 import { onAuthChange } from '@/lib/auth';
 import { notifyAuthState, trackEvent } from '@/lib/analytics';
+import { requestFeedback } from '@/lib/feedback';
 import { auth, getFirebaseInitError } from '@/lib/firebase';
 import type { AuthUser } from '@/store/editorStore';
 
@@ -135,6 +137,7 @@ function App() {
 
   const upgradeModalOpen     = useEditorStore(s => s.upgradeModalOpen);
   const setUpgradeModalOpen  = useEditorStore(s => s.setUpgradeModalOpen);
+  const upgradeSource        = useEditorStore(s => s.upgradeSource);
 
   // page_view — one event per route the visitor lands on or navigates to.
   // First-party, so it works even where Vercel Analytics' script is blocked.
@@ -155,6 +158,7 @@ function App() {
   return (
     <>
       <AppUpdateNotice />
+      <ScrollToLocation />
       <UnsupportedEnvironmentGate />
       <Routes>
         <Route path="/" element={<Landing />} />
@@ -188,7 +192,11 @@ function App() {
       {upgradeModalOpen && (
         <UpgradeModal
           isOpen={upgradeModalOpen}
-          onClose={() => setUpgradeModalOpen(false)}
+          source={upgradeSource}
+          onClose={() => {
+            setUpgradeModalOpen(false);
+            if (location.pathname === '/editor' && !useEditorStore.getState().isPro) requestFeedback('upgrade');
+          }}
         />
       )}
     </>

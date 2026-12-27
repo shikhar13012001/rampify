@@ -10,6 +10,7 @@ import { canUseBlurIntensity } from '@/lib/planConfig';
 import { useEditorStore } from '@/store/editorStore';
 import type { Segment } from '@/types/editor';
 import { formatTime } from './formatTime';
+import { visibleRange } from '@/lib/clipSection';
 
 function getActiveSegment(segments: Segment[], time: number) {
   return segments.find((s) => time >= s.startTime && time <= s.endTime) ?? null;
@@ -70,7 +71,11 @@ export function VideoPlayer() {
     const video = videoRef.current;
     if (!video) return;
     if (isPlaying) {
-      if(project){const next=project.segments.find(s=>video.currentTime<s.endTime);if(next&&video.currentTime<next.startTime)video.currentTime=next.startTime;}
+      if(project){
+        // Past the last kept second: play again from the first one, as a finished clip does.
+        const next=project.segments.find(s=>video.currentTime<s.endTime-.02)??project.segments[0];
+        if(next&&(video.currentTime<next.startTime||video.currentTime>=next.endTime-.02))video.currentTime=next.startTime;
+      }
       video.play().catch(() => setPlaying(false));
     }
     else video.pause();
@@ -119,6 +124,13 @@ export function VideoPlayer() {
     video.currentTime = playheadTime;
   }, [playheadTime]);
 
+  // A new source starts at 0 even when the playhead value didn't change, as
+  // when switching between two clips whose sections start at the same second.
+  const sourceUrl = project?.file.url;
+  useEffect(() => {
+    if (videoRef.current && sourceUrl) videoRef.current.currentTime = useEditorStore.getState().playheadTime;
+  }, [sourceUrl]);
+
   useEffect(()=>{
     const music=musicRef.current,video=videoRef.current;if(!music||!video||!soundtrack||!activeClipId)return;
     const map=buildTimeMap(clips),output=sourceToOutput(map,activeClipId,playheadTime);
@@ -158,7 +170,10 @@ export function VideoPlayer() {
   const clamped  = Math.max(0.0625, Math.min(16, rawSpeed));
   const speedWarn = clamped !== rawSpeed;
 
-  const duration = project?.file.duration ?? 0;
+  // Times shown to the user count from the start of the kept section.
+  const range = project ? visibleRange(project.file.duration, project.segments) : { start: 0, end: 0 };
+  const duration = range.end - range.start;
+  const shownTime = Math.max(0, Math.min(duration, playheadTime - range.start));
 
   // ── Motion blur preview ──────────────────────────────────────────────────
   // Anyone whose tier can actually export the CURRENTLY SELECTED intensity
@@ -265,7 +280,7 @@ export function VideoPlayer() {
 
   if (!project) return null;
 
-  const progress = Number.isFinite(duration) && duration > 0 ? playheadTime / duration : 0;
+  const progress = Number.isFinite(duration) && duration > 0 ? shownTime / duration : 0;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', backgroundColor: '#000' }}>
@@ -362,7 +377,7 @@ export function VideoPlayer() {
 
         {/* Time badge — bottom-right */}
         <div style={{ position: 'absolute', right: 12, bottom: 12 }}>
-          <Badge>{formatTime(playheadTime)} / {formatTime(duration)}</Badge>
+          <Badge>{formatTime(shownTime)} / {formatTime(duration)}</Badge>
         </div>
 
         {/* Bottom hint strip */}
@@ -398,7 +413,7 @@ export function VideoPlayer() {
                 </span>
                 <button
                   type="button"
-                  onClick={() => openUpgrade(true)}
+                  onClick={() => openUpgrade(true, 'preview')}
                   style={{
                     fontSize: 11,
                     fontWeight: 700,
@@ -422,10 +437,11 @@ export function VideoPlayer() {
       <TransportBar
         isPlaying={isPlaying}
         playheadTime={playheadTime}
+        shownTime={shownTime}
         duration={duration}
         progress={progress}
         onTogglePlay={togglePlay}
-        onSeek={(time) => setPlayheadTime(time)}
+        onSeek={(time) => setPlayheadTime(range.start + time)}
       />
     </div>
   );
@@ -435,14 +451,17 @@ export function VideoPlayer() {
 
 interface TransportBarProps {
   isPlaying: boolean;
+  /** Source seconds, used to split. */
   playheadTime: number;
+  /** Seconds since the start of the section, used for display. */
+  shownTime: number;
   duration: number;
   progress: number;
   onTogglePlay: () => void;
   onSeek: (time: number) => void;
 }
 
-function TransportBar({ isPlaying, playheadTime, duration, progress, onTogglePlay, onSeek }: TransportBarProps) {
+function TransportBar({ isPlaying, playheadTime, shownTime, duration, progress, onTogglePlay, onSeek }: TransportBarProps) {
   const splitSegment = useEditorStore((s) => s.splitSegment);
   const project      = useEditorStore((s) => s.project);
 
@@ -498,7 +517,7 @@ function TransportBar({ isPlaying, playheadTime, duration, progress, onTogglePla
       </button>
 
       <span style={{ fontSize: 12, fontFamily: 'var(--font-mono)', color: 'var(--color-text-muted)', flexShrink: 0, minWidth: 92, fontWeight: 500 }}>
-        {formatTime(playheadTime)} / {formatTime(duration)}
+        {formatTime(shownTime)} / {formatTime(duration)}
       </span>
 
       <div style={{ flex: 1, position: 'relative', height: 20, display: 'flex', alignItems: 'center' }}>
@@ -510,7 +529,7 @@ function TransportBar({ isPlaying, playheadTime, duration, progress, onTogglePla
           onChange={handleScrub}
           className="editor-scrub"
           aria-label="Playback position"
-          aria-valuetext={`${formatTime(playheadTime)} of ${formatTime(duration)}`}
+          aria-valuetext={`${formatTime(shownTime)} of ${formatTime(duration)}`}
           style={{ position: 'absolute', inset: 0, width: '100%', opacity: 0, cursor: 'pointer', height: '100%' }}
         />
       </div>

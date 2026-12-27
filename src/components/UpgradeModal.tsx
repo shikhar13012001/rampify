@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { getCurrentUserIdToken } from '@/lib/firebase';
-import { useEditorStore } from '@/store/editorStore';
+import { useEditorStore, type UpgradeSource } from '@/store/editorStore';
 import { trackEvent } from '@/lib/analytics';
 import { getPreferredBillingPeriod, setPreferredBillingPeriod, type BillingPeriod } from '@/lib/billingPreference';
 import { FOUNDER_PRICE_USD, PRO_ANNUAL_USD, PRO_MONTHLY_USD } from '@/lib/planConfig';
@@ -9,8 +9,15 @@ import { fetchFounderSeats, OPTIMISTIC_FOUNDER_SEATS, type FounderSeats } from '
 interface UpgradeModalProps {
   isOpen: boolean;
   onClose: () => void;
-  reason?: string;
+  /** What the user pressed to get here. */
+  source?: UpgradeSource | null;
 }
+
+/** Explains why the window opened, for features that need it spelled out. */
+const REASONS: Partial<Record<UpgradeSource, string>> = {
+  captions: 'Auto-captions are a Pro feature. Upgrade to transcribe and burn in captions at export.',
+  beat_sync: 'Beat-sync curves are a Pro feature. Upgrade to apply beats directly to your speed curve.',
+};
 
 type BillingCycle = BillingPeriod;
 type CheckoutState = 'idle' | 'loading' | 'error' | 'already-pro';
@@ -40,7 +47,8 @@ function isTrustedCheckoutUrl(url: string): boolean {
   }
 }
 
-export function UpgradeModal({ isOpen, onClose, reason }: UpgradeModalProps) {
+export function UpgradeModal({ isOpen, onClose, source = null }: UpgradeModalProps) {
+  const reason = source ? REASONS[source] : undefined;
   // Initialized from sessionStorage, not a hardcoded 'monthly' default, so a
   // plan chosen before this modal had to close (e.g. to sign in, or from
   // the pricing page — see PricingTable.tsx) survives the remount. App.tsx
@@ -92,9 +100,9 @@ export function UpgradeModal({ isOpen, onClose, reason }: UpgradeModalProps) {
   // fires once per modal open.
   useEffect(() => {
     if (isOpen && !isPro) {
-      trackEvent({ name: 'upgrade_viewed' });
+      trackEvent({ name: 'upgrade_viewed', ...(source ? { props: { source } } : {}) });
     }
-  }, [isOpen, isPro]);
+  }, [isOpen, isPro, source]);
 
   if (!isOpen) return null;
 

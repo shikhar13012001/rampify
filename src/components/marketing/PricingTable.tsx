@@ -11,7 +11,7 @@ const FREE_RESOLUTION_LABEL = FREE_EXPORT_RESOLUTION === '4k' ? '4K' : '1080p';
 
 function openUpgrade(billingPeriod: BillingPeriod) {
   setPreferredBillingPeriod(billingPeriod);
-  useEditorStore.getState().setUpgradeModalOpen(true);
+  useEditorStore.getState().setUpgradeModalOpen(true, 'pricing');
 }
 
 /** Plan cards. `full` adds the comparison table (pricing page). */
@@ -143,7 +143,8 @@ const COMPARISON_ROWS: { label: ReactNode; values: [string, string] }[] = [
   { label: <Link to="/features/ai-slow-motion">AI slow motion</Link>, values: ['No', 'Yes'] },
   { label: <Link to="/features/beat-sync">Beat sync</Link>, values: ['Finds the beats', 'Applies them to your clip'] },
   { label: 'Auto captions, English', values: ['No', 'Yes'] },
-  { label: 'Clip length and size', values: ['30 s, 100 MB', '30 s, 100 MB'] },
+  { label: 'Length you can edit per clip', values: ['30 s', '30 s'] },
+  { label: 'Largest file', values: ['100 MB, 10 min', '100 MB, 10 min'] },
 ];
 
 function ComparisonTable() {

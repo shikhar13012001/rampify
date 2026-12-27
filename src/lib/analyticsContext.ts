@@ -164,6 +164,8 @@ export const EVENT_GATE_RULES: Readonly<Record<string, GateRule>> = {
   editor_opened: { windowMs: 3000 },
   clip_loaded: { windowMs: 1500 },
   curve_changed: { windowMs: 2000 },
+  export_opened: { windowMs: 1500 },
+  export_closed: { windowMs: 1500 },
   upgrade_viewed: { windowMs: 10_000 },
   pwa_installed: { oncePerSession: true },
   identity_linked: { oncePerSession: true },

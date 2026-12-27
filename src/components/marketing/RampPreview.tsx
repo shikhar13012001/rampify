@@ -92,6 +92,7 @@ export function RampPreview({ clipId, preset, pickClip = false, priority = false
 
   const slowest = Math.min(...curve.points.map((p) => p.speed));
   const fastest = Math.max(...curve.points.map((p) => p.speed));
+  const constant = slowest === fastest && slowest !== 1;
 
   return (
     <figure className="ramp-preview">
@@ -136,11 +137,11 @@ export function RampPreview({ clipId, preset, pickClip = false, priority = false
       <SpeedGraph
         curve={curve}
         playheadRef={playheadRef}
-        label={`${preset?.name ?? clip.label} speed curve, from ${slowest}× to ${fastest}×`}
+        label={`${preset?.name ?? clip.label} speed curve, ${constant ? `${slowest}× throughout` : `from ${slowest}× to ${fastest}×`}`}
       />
       <figcaption className="ramp-caption">
         <button type="button" className="ramp-compare" aria-pressed={!ramped} onClick={() => setRamped((on) => !on)}>
-          {ramped ? 'Play without the ramp' : 'Play with the ramp'}
+          {constant ? (ramped ? 'Play at normal speed' : `Play at ${slowest}×`) : (ramped ? 'Play without the ramp' : 'Play with the ramp')}
         </button>
         <span>
           {slowest !== fastest && (curve.type === 'bezier' ? 'Bezier curve: speed eases in and out. ' : 'Linear curve: speed changes at a fixed rate. ')}

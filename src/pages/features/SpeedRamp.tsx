@@ -68,6 +68,7 @@ export function SpeedRampFeature() {
           Speed ramping changes a clip's playback speed over time instead of setting one speed for the whole shot. You might enter
           at 2×, drop to 0.3× as a jump peaks, then return to normal. A curve controls how quickly each change happens.
         </p>
+        <p>To play the whole clip at one speed, use the <Link to="/features/video-speed-changer">video speed changer</Link>.</p>
       </FeatureSection>
 
       <FeatureSection heading="What is a speed curve?">

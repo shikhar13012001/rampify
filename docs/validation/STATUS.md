@@ -3205,4 +3205,13 @@ Owner asked me to configure Firebase myself. Using the owner's logged-in Firebas
   it now measures the clip.
 - **Rollback:** revert the merge commit. Saved projects stay readable.
 - **Decided by the owner (27 Dec):** no free export of Pro features.
-- **Open owner decision:** a simple speed changer page (competitive research, 27 Dec).
+- **Live since 28 Dec** (merge `ecd0bdf`). Checked on production with test clips: Bullet Time, Montage and Heartbeat export at 12 s,
+  and a 45 s clip opens the picker and exports.
+
+## 2026-12-28 - Video speed changer page (branch `feat/video-speed-changer`, for owner review)
+
+- New page `/features/video-speed-changer`: pick a speed or type a target length, then open the editor with that speed set. It uses
+  the existing `?c=` curve links. Export engine, limits, prices and analytics events are unchanged.
+- **Checks:** 834 unit tests, types, lint, build. In Chromium: 12 s at 2× exports as 6 s, the demo at 0.5× as 4.15 s, and a 30 s
+  section of a 45 s clip at 1.5× as 20 s.
+- **Measure:** `page_view` for the page, then `curve_link_opened` in the same session.

@@ -24,6 +24,7 @@ import { BeatSyncFeature } from '@/pages/features/BeatSync';
 import { AiSlowMotionFeature } from '@/pages/features/AiSlowMotion';
 import { PrivacyFeature } from '@/pages/features/PrivacyFeature';
 import { FourKExportFeature } from '@/pages/features/FourKExport';
+import { VideoSpeedChangerFeature } from '@/pages/features/VideoSpeedChanger';
 import { CurvesIndex } from '@/pages/CurvesIndex';
 import { CurvePage } from '@/pages/CurvePage';
 import { useEditorStore } from '@/store/editorStore';
@@ -176,6 +177,7 @@ function App() {
         <Route path="/features/ai-slow-motion" element={<AiSlowMotionFeature />} />
         <Route path="/features/privacy" element={<PrivacyFeature />} />
         <Route path="/features/4k-export" element={<FourKExportFeature />} />
+        <Route path="/features/video-speed-changer" element={<VideoSpeedChangerFeature />} />
         <Route path="/curves" element={<CurvesIndex />} />
         <Route path="/curves/:slug" element={<CurvePage />} />
         <Route

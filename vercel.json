@@ -24,7 +24,7 @@
       "destination": "/index.html"
     },
     {
-      "source": "/features/(speed-ramp|beat-sync|ai-slow-motion|privacy|4k-export)",
+      "source": "/features/(speed-ramp|beat-sync|ai-slow-motion|privacy|4k-export|video-speed-changer)",
       "destination": "/index.html"
     },
     {

@@ -16,6 +16,7 @@ const FOOTER_COLUMNS = [
     title: 'Features',
     links: [
       { label: 'Speed ramp editor', to: '/features/speed-ramp' },
+      { label: 'Video speed changer', to: '/features/video-speed-changer' },
       { label: 'Beat sync', to: '/features/beat-sync' },
       { label: 'AI slow motion', to: '/features/ai-slow-motion' },
       { label: '4K export', to: '/features/4k-export' },

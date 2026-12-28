@@ -9,6 +9,7 @@ import { CURVES } from '@/content/curves.mjs';
 
 const FEATURES = [
   { name: 'Speed ramp', path: '/features/speed-ramp', does: 'Changes speed along a curve you draw, from 0.1× to 10×.', plan: 'Free', limit: '30 s of each clip, 100 MB a file' },
+  { name: 'Video speed changer', path: '/features/video-speed-changer', does: 'Plays the whole clip at one speed, or at the speed that fits a length.', plan: 'Free', limit: 'Same as speed ramp' },
   { name: 'Speed curve presets', path: '/curves', does: `Starts you from one of ${CURVES.length} ready-made curves.`, plan: 'Free', limit: 'Same as speed ramp' },
   { name: 'Beat sync', path: '/features/beat-sync', does: 'Speeds up or slows down on the beats in your track.', plan: 'Pro. Finding beats is free', limit: '120 s of audio' },
   { name: 'AI slow motion', path: '/features/ai-slow-motion', does: 'Generates in-between frames so slow parts look smoother.', plan: 'Pro', limit: '720p source, 10 s of a clip' },
@@ -32,7 +33,7 @@ export function FeaturesIndex() {
           <div>
             <Breadcrumbs items={CRUMBS} />
             <h1 className="clay-display">What Rampcut does</h1>
-            <p className="clay-body site-lead">Six features, the plan each one needs, and the limit you will meet first.</p>
+            <p className="clay-body site-lead">Seven features, the plan each one needs, and the limit you will meet first.</p>
           </div>
         </section>
         <section style={{ padding: '0 24px 80px' }}>

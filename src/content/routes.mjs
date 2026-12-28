@@ -15,8 +15,9 @@ import { CURVES } from './curves.mjs';
 export const PUBLIC_ROUTES = [
   { path: '/', updated: '2026-12-27' },
   { path: '/pricing', updated: '2026-12-27' },
-  { path: '/features', updated: '2026-12-27' },
-  { path: '/features/speed-ramp', updated: '2026-12-27' },
+  { path: '/features', updated: '2026-12-28' },
+  { path: '/features/speed-ramp', updated: '2026-12-28' },
+  { path: '/features/video-speed-changer', updated: '2026-12-28' },
   { path: '/features/beat-sync', updated: '2026-12-27' },
   { path: '/features/ai-slow-motion', updated: '2026-12-27' },
   { path: '/features/4k-export', updated: '2026-12-27' },
